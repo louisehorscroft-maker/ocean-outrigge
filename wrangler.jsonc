@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ocean-outrigger",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  // Wraps Astro's server entry point and adds the daily digest schedule
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   // Prerendered pages and static files are served as Workers static assets,
@@ -20,6 +21,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Daily digest emails at 07:00 UTC (7am GMT, 8am BST)
+  "triggers": {
+    "crons": ["0 7 * * *"]
+  },
   "observability": {
     "enabled": true
   }
