@@ -1,0 +1,29 @@
+---
+const links = [
+  { href: '/', label: 'Home' },
+  { href: '/about/', label: 'About' },
+  { href: '/contact/', label: 'Contact' },
+];
+
+const normalise = (path: string) => (path.endsWith('/') ? path : `${path}/`);
+const current = normalise(Astro.url.pathname);
+---
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a href="/" class="logo">Ocean Outrigger</a>
+    <nav aria-label="Main">
+      <ul class="nav-list">
+        {
+          links.map(({ href, label }) => (
+            <li>
+              <a href={href} aria-current={current === href ? 'page' : undefined}>
+                {label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</header>

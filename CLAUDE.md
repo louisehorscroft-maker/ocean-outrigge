@@ -1,0 +1,67 @@
+# Ocean Outrigger
+
+Astro static site, deployed to Cloudflare Workers as static assets.
+
+## Commands
+
+Run these from the repo root.
+
+- `npm run dev`: Start the local dev server
+- `npm run build`: Build the static site to `dist/`
+- `npm run check`: Run Astro and TypeScript checks
+- `npm run deploy`: Build and deploy to Cloudflare Workers with Wrangler
+
+## Structure
+
+The main files and folders are listed below.
+
+- `src/layouts/BaseLayout.astro`: Shared page shell with header, footer and meta tags
+- `src/components/`: Header and footer components
+- `src/pages/`: One file per page (Home, About, Contact, 404)
+- `src/styles/global.css`: Global styles, light mode only
+- `public/robots.txt`: Blocks crawlers while the site is being built
+- `wrangler.jsonc`: Cloudflare Workers config
+
+## Pre-launch
+
+The site is not yet launched. Before launch, remove the `noindex` robots meta tag in `BaseLayout.astro` and update `public/robots.txt` to allow crawling.
+
+## House rules for content and copy
+
+These rules apply to all content and copy on the site.
+
+### Language and punctuation
+
+Write in a clear, consistent style.
+
+- British English throughout
+- No em dashes
+- No emojis
+- Use the % symbol, not the word "percent"
+- In running sentences, use a comma rather than a colon
+- In bullets with a label and colon, start the text after the colon with a capital letter
+- Don't remove hyphens from words when editing
+
+### Headings
+
+Keep headings brief and consistent.
+
+- Sentence case headings, only the first word capitalised
+- Headings short and punchy, explanation goes in the body text
+- Where an H2 has H3s beneath it, include a short intro paragraph after the H2
+- Never put bullets directly after a heading, always include lead-in text first
+
+### Layout and structure
+
+Keep page layouts balanced and easy to scan.
+
+- Avoid groups of four content boxes, use three or six instead
+- One paragraph per content box, with box headings and text kept to similar lengths
+- No signposting such as "in this section" or "the next section explains"
+
+### Meta and images
+
+These apply to page metadata and visuals.
+
+- Meta titles use title case and a pipe, and never include the brand name
+- No stock or AI-generated images
