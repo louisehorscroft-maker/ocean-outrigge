@@ -12,9 +12,11 @@
     "preview": "astro preview",
     "check": "astro check",
     "deploy": "astro build && wrangler deploy",
-    "astro": "astro"
+    "astro": "astro",
+    "generate-types": "wrangler types"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^14.4.10",
     "astro": "^7.4.14"
   },
   "devDependencies": {
