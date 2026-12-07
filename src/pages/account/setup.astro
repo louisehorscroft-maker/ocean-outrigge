@@ -1,0 +1,101 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../components/forum/ForumLayout.astro';
+import {
+  CLUB_MAX,
+  DISPLAY_NAME_MAX,
+  DISPLAY_NAME_MIN,
+  cleanLine,
+  isDisplayNameTaken,
+  updateProfile,
+  validateClub,
+  validateDisplayName,
+} from '../../lib/account';
+import { loginPath, safeRedirect } from '../../lib/auth';
+
+const user = Astro.locals.user;
+const next = safeRedirect(Astro.url.searchParams.get('next'));
+if (!user) {
+  return Astro.redirect(loginPath(`/account/setup/?next=${encodeURIComponent(next)}`));
+}
+if (user.display_name) {
+  return Astro.redirect('/account/');
+}
+
+let displayName = '';
+let club = '';
+const errors: { displayName?: string; club?: string } = {};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  displayName = cleanLine(form.get('display_name'));
+  club = cleanLine(form.get('club'));
+
+  errors.displayName = validateDisplayName(displayName) ?? undefined;
+  errors.club = validateClub(club) ?? undefined;
+  if (!errors.displayName && (await isDisplayNameTaken(displayName, user.id))) {
+    errors.displayName = 'That display name is already taken. Please choose another.';
+  }
+
+  if (!errors.displayName && !errors.club) {
+    if (await updateProfile(user.id, displayName, club || null)) {
+      return Astro.redirect(next, 303);
+    }
+    errors.displayName = 'That display name is already taken. Please choose another.';
+  }
+}
+---
+
+<ForumLayout title="Set Up Your Account | Forum" description="Choose a display name for the forum.">
+  <div class="narrow">
+    <h1>Welcome to the forum</h1>
+    <p>Choose the name other members will see next to your posts. You can change it later.</p>
+
+    {
+      (errors.displayName || errors.club) && (
+        <div class="form-error" role="alert">
+          <p>Please fix the problems below.</p>
+        </div>
+      )
+    }
+
+    <form method="post" class="form" novalidate>
+      <div class="field">
+        <label for="display_name">Display name</label>
+        <p class="hint" id="display_name-hint">
+          Between {DISPLAY_NAME_MIN} and {DISPLAY_NAME_MAX} characters, such as your first name and surname.
+        </p>
+        {errors.displayName && <p class="field-error" id="display_name-error">{errors.displayName}</p>}
+        <input
+          type="text"
+          id="display_name"
+          name="display_name"
+          autocomplete="nickname"
+          required
+          minlength={DISPLAY_NAME_MIN}
+          maxlength={DISPLAY_NAME_MAX}
+          value={displayName}
+          aria-invalid={errors.displayName ? 'true' : undefined}
+          aria-describedby={errors.displayName ? 'display_name-hint display_name-error' : 'display_name-hint'}
+        />
+      </div>
+      <div class="field">
+        <label for="club">Club (optional)</label>
+        <p class="hint" id="club-hint">Shown next to your name.</p>
+        {errors.club && <p class="field-error" id="club-error">{errors.club}</p>}
+        <input
+          type="text"
+          id="club"
+          name="club"
+          autocomplete="organization"
+          maxlength={CLUB_MAX}
+          value={club}
+          aria-invalid={errors.club ? 'true' : undefined}
+          aria-describedby={errors.club ? 'club-hint club-error' : 'club-hint'}
+        />
+      </div>
+      <button type="submit" class="button">Save and continue</button>
+    </form>
+  </div>
+</ForumLayout>

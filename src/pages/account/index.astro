@@ -1,0 +1,266 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../components/forum/ForumLayout.astro';
+import {
+  CLUB_MAX,
+  DISPLAY_NAME_MAX,
+  DISPLAY_NAME_MIN,
+  EMAIL_FREQUENCIES,
+  type EmailFrequency,
+  cleanLine,
+  isDisplayNameTaken,
+  listFollows,
+  unfollowForum,
+  unfollowThread,
+  updateEmailFrequency,
+  updateProfile,
+  validateClub,
+  validateDisplayName,
+} from '../../lib/account';
+import { SESSION_COOKIE, clearSessionCookie, deleteAllSessions, deleteSession, loginPath } from '../../lib/auth';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(loginPath('/account/'));
+}
+if (!user.display_name) {
+  return Astro.redirect('/account/setup/?next=/account/');
+}
+
+let displayName = user.display_name;
+let club = user.club ?? '';
+const errors: { displayName?: string; club?: string } = {};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('action');
+  const id = Number(form.get('id'));
+
+  if (action === 'profile') {
+    displayName = cleanLine(form.get('display_name'));
+    club = cleanLine(form.get('club'));
+    errors.displayName = validateDisplayName(displayName) ?? undefined;
+    errors.club = validateClub(club) ?? undefined;
+    if (!errors.displayName && (await isDisplayNameTaken(displayName, user.id))) {
+      errors.displayName = 'That display name is already taken. Please choose another.';
+    }
+    if (!errors.displayName && !errors.club) {
+      if (await updateProfile(user.id, displayName, club || null)) {
+        return Astro.redirect('/account/?updated=profile', 303);
+      }
+      errors.displayName = 'That display name is already taken. Please choose another.';
+    }
+  } else if (action === 'notifications') {
+    const frequency = form.get('email_frequency');
+    if (EMAIL_FREQUENCIES.includes(frequency as EmailFrequency)) {
+      await updateEmailFrequency(user.id, frequency as EmailFrequency);
+    }
+    return Astro.redirect('/account/?updated=notifications', 303);
+  } else if (action === 'unfollow-forum' && Number.isInteger(id)) {
+    await unfollowForum(user.id, id);
+    return Astro.redirect('/account/?updated=follows#follows', 303);
+  } else if (action === 'unfollow-thread' && Number.isInteger(id)) {
+    await unfollowThread(user.id, id);
+    return Astro.redirect('/account/?updated=follows#follows', 303);
+  } else if (action === 'sign-out') {
+    const token = Astro.cookies.get(SESSION_COOKIE)?.value;
+    if (token) await deleteSession(token);
+    clearSessionCookie(Astro.cookies);
+    return Astro.redirect('/login/?signed-out', 303);
+  } else if (action === 'sign-out-all') {
+    await deleteAllSessions(user.id);
+    clearSessionCookie(Astro.cookies);
+    return Astro.redirect('/login/?signed-out', 303);
+  }
+}
+
+const follows = await listFollows(user.id);
+const updated = Astro.url.searchParams.get('updated');
+const updatedMessages: Record<string, string> = {
+  profile: 'Your profile has been updated.',
+  notifications: 'Your email settings have been saved.',
+  follows: 'You have unfollowed it.',
+};
+const frequencyLabels: Record<EmailFrequency, { label: string; hint: string }> = {
+  instant: { label: 'Straight away', hint: 'One email for each new post you follow.' },
+  daily: { label: 'Daily digest', hint: 'One email a day with everything new.' },
+  off: { label: 'Off', hint: 'No notification emails. You will still get sign-in links.' },
+};
+---
+
+<ForumLayout
+  title="Your Account | Forum"
+  description="Manage your forum profile, email notifications and account."
+  breadcrumbs={[{ label: 'Forum', href: '/forum/' }, { label: 'Your account' }]}
+>
+  <div class="narrow">
+    <h1>Your account</h1>
+    <p class="forum-intro">Signed in as {user.email}.</p>
+
+    {
+      user.status === 'pending' && (
+        <div class="notice" role="note">
+          <p>
+            You are a new member, so your posts will be checked before they appear. This usually only applies to your
+            first few posts.
+          </p>
+        </div>
+      )
+    }
+
+    {
+      updated && updatedMessages[updated] && (
+        <div class="notice notice--success" role="status">
+          <p>{updatedMessages[updated]}</p>
+        </div>
+      )
+    }
+
+    <section aria-labelledby="profile">
+      <h2 id="profile">Profile</h2>
+      {
+        (errors.displayName || errors.club) && (
+          <div class="form-error" role="alert">
+            <p>Please fix the problems below.</p>
+          </div>
+        )
+      }
+      <form method="post" class="form" novalidate>
+        <input type="hidden" name="action" value="profile" />
+        <div class="field">
+          <label for="display_name">Display name</label>
+          <p class="hint" id="display_name-hint">Between {DISPLAY_NAME_MIN} and {DISPLAY_NAME_MAX} characters.</p>
+          {errors.displayName && <p class="field-error" id="display_name-error">{errors.displayName}</p>}
+          <input
+            type="text"
+            id="display_name"
+            name="display_name"
+            autocomplete="nickname"
+            required
+            minlength={DISPLAY_NAME_MIN}
+            maxlength={DISPLAY_NAME_MAX}
+            value={displayName}
+            aria-invalid={errors.displayName ? 'true' : undefined}
+            aria-describedby={errors.displayName ? 'display_name-hint display_name-error' : 'display_name-hint'}
+          />
+        </div>
+        <div class="field">
+          <label for="club">Club (optional)</label>
+          {errors.club && <p class="field-error" id="club-error">{errors.club}</p>}
+          <input
+            type="text"
+            id="club"
+            name="club"
+            autocomplete="organization"
+            maxlength={CLUB_MAX}
+            value={club}
+            aria-invalid={errors.club ? 'true' : undefined}
+            aria-describedby={errors.club ? 'club-error' : undefined}
+          />
+        </div>
+        <button type="submit" class="button">Save profile</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="notifications">
+      <h2 id="notifications">Email notifications</h2>
+      <p>Choose how often we email you about new posts in forums and threads you follow.</p>
+      <form method="post" class="form">
+        <input type="hidden" name="action" value="notifications" />
+        <fieldset class="field">
+          <legend>Send me emails</legend>
+          {
+            EMAIL_FREQUENCIES.map((frequency) => (
+              <div class="choice">
+                <input
+                  type="radio"
+                  id={`frequency-${frequency}`}
+                  name="email_frequency"
+                  value={frequency}
+                  checked={user.email_frequency === frequency}
+                  aria-describedby={`frequency-${frequency}-hint`}
+                />
+                <label for={`frequency-${frequency}`}>{frequencyLabels[frequency].label}</label>
+                <p class="hint" id={`frequency-${frequency}-hint`}>
+                  {frequencyLabels[frequency].hint}
+                </p>
+              </div>
+            ))
+          }
+        </fieldset>
+        <button type="submit" class="button">Save email settings</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="follows">
+      <h2 id="follows">What you follow</h2>
+      <p>You get notifications for new threads in forums you follow, and new replies in threads you follow.</p>
+
+      <h3>Forums</h3>
+      {
+        follows.forums.length > 0 ? (
+          <ul class="follow-list">
+            {follows.forums.map((forum) => (
+              <li>
+                <a href={`/forum/${forum.slug}/`}>{forum.name}</a>
+                <form method="post">
+                  <input type="hidden" name="action" value="unfollow-forum" />
+                  <input type="hidden" name="id" value={forum.id} />
+                  <button type="submit" class="button button--small button--secondary">
+                    Unfollow <span class="visually-hidden">{forum.name}</span>
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>You are not following any forums.</p>
+        )
+      }
+
+      <h3>Threads</h3>
+      {
+        follows.threads.length > 0 ? (
+          <ul class="follow-list">
+            {follows.threads.map((thread) => (
+              <li>
+                <a href={`/forum/${thread.forum_slug}/${thread.id}/`}>{thread.title}</a>
+                <form method="post">
+                  <input type="hidden" name="action" value="unfollow-thread" />
+                  <input type="hidden" name="id" value={thread.id} />
+                  <button type="submit" class="button button--small button--secondary">
+                    Unfollow <span class="visually-hidden">{thread.title}</span>
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>You are not following any threads.</p>
+        )
+      }
+    </section>
+
+    <section aria-labelledby="sign-out">
+      <h2 id="sign-out">Sign out</h2>
+      <p>Sign out of this device, or everywhere if you have used a shared or lost device.</p>
+      <div class="button-row">
+        <form method="post">
+          <input type="hidden" name="action" value="sign-out" />
+          <button type="submit" class="button">Sign out</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="sign-out-all" />
+          <button type="submit" class="button button--secondary">Sign out of all devices</button>
+        </form>
+      </div>
+    </section>
+
+    <section aria-labelledby="delete">
+      <h2 id="delete">Delete your account</h2>
+      <p>This removes your email address and profile. Your posts stay on the forum but show as by "Deleted member".</p>
+      <p><a href="/account/delete/">Delete my account</a></p>
+    </section>
+  </div>
+</ForumLayout>

@@ -25,6 +25,8 @@ The main files and folders are listed below.
 - `src/pages/`: One file per page (Home, About, Contact, 404). These stay prerendered.
 - `src/pages/forum/`: Forum routes, server rendered with `export const prerender = false`
 - `src/components/forum/`: Forum layout, breadcrumbs, pagination and author components
+- `src/middleware.ts`: Loads the signed-in member into `Astro.locals.user` and blocks cross-site form posts
+- `src/pages/login.astro`, `src/pages/auth/`, `src/pages/account/`: Magic-link sign-in and account management
 - `src/lib/`: Database queries (plain SQL with D1 prepare/bind, always bound parameters) and formatting helpers
 - `migrations/`: D1 migrations. `seed.sql` holds local test data and is not a migration.
 - `src/styles/global.css`: Global styles, light mode only

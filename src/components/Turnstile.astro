@@ -1,0 +1,9 @@
+---
+import { env } from 'cloudflare:workers';
+---
+
+<div class="turnstile">
+  <div class="cf-turnstile" data-sitekey={env.TURNSTILE_SITE_KEY} data-theme="light"></div>
+  <noscript><p>Please turn on JavaScript to complete the spam check.</p></noscript>
+</div>
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>

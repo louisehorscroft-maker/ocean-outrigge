@@ -1,4 +1,6 @@
 ---
+import AccountLink from './AccountLink.astro';
+
 const links = [
   { href: '/', label: 'Home' },
   { href: '/about/', label: 'About' },
@@ -14,6 +16,7 @@ const ariaCurrent = (href: string) => {
   if (href !== '/' && current.startsWith(href)) return 'true';
   return undefined;
 };
+const returnTo = Astro.url.pathname;
 ---
 
 <header class="site-header">
@@ -30,6 +33,17 @@ const ariaCurrent = (href: string) => {
             </li>
           ))
         }
+        <li class="nav-list__account">
+          {
+            Astro.isPrerendered ? (
+              <AccountLink server:defer returnTo={returnTo}>
+                <span slot="fallback" class="account-link account-link--loading" aria-hidden="true" />
+              </AccountLink>
+            ) : (
+              <AccountLink returnTo={returnTo} />
+            )
+          }
+        </li>
       </ul>
     </nav>
   </div>

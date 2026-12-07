@@ -1,0 +1,132 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../components/forum/ForumLayout.astro';
+import Turnstile from '../components/Turnstile.astro';
+import {
+  LOGIN_EMAIL_LIMIT,
+  countRecentLoginEmails,
+  createLoginToken,
+  getUserByEmail,
+  isValidEmail,
+  normaliseEmail,
+  safeRedirect,
+} from '../lib/auth';
+import { sendEmail, siteUrl } from '../lib/email';
+import { escapeHtml } from '../lib/format';
+import { TURNSTILE_FIELD, verifyTurnstile } from '../lib/turnstile';
+
+const next = safeRedirect(Astro.url.searchParams.get('next'));
+if (Astro.locals.user) {
+  return Astro.redirect(next);
+}
+
+let email = '';
+let error: string | null = null;
+let sent = false;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = normaliseEmail(form.get('email'));
+  const returnTo = safeRedirect(String(form.get('next') ?? ''), '');
+
+  if (!isValidEmail(email)) {
+    error = 'Enter a valid email address, like name@example.com.';
+  } else if (!(await verifyTurnstile(form.get(TURNSTILE_FIELD), Astro.request.headers.get('CF-Connecting-IP')))) {
+    error = 'The spam check did not work. Please try again.';
+  } else if ((await countRecentLoginEmails(email)) >= LOGIN_EMAIL_LIMIT) {
+    error = 'You have asked for several sign-in links in a short time. Please wait 15 minutes, then try again.';
+  } else {
+    const existing = await getUserByEmail(email);
+    // Banned members get the same message, but no email
+    if (existing?.status !== 'banned') {
+      const token = await createLoginToken(email, returnTo || null);
+      const link = siteUrl(`/auth/verify/?token=${encodeURIComponent(token)}`);
+      try {
+        await sendEmail({
+          to: email,
+          subject: 'Your sign-in link',
+          text: [
+            'Ocean Outrigger',
+            '',
+            'Use this link to sign in to the Ocean Outrigger forum:',
+            link,
+            '',
+            'The link works once and expires in 15 minutes.',
+            'If you did not ask for this, you can ignore this email.',
+          ].join('\n'),
+          html: `<p><strong>Ocean Outrigger</strong></p>
+<p>Use this link to sign in to the Ocean Outrigger forum:</p>
+<p><a href="${escapeHtml(link)}">Sign in to the forum</a></p>
+<p>The link works once and expires in 15 minutes.<br>If you did not ask for this, you can ignore this email.</p>`,
+        });
+      } catch (sendError) {
+        console.error('Could not send sign-in email', sendError);
+        error = 'Sorry, we could not send the email just now. Please try again in a few minutes.';
+      }
+    }
+    sent = error === null;
+  }
+}
+
+const signedOut = Astro.url.searchParams.has('signed-out');
+---
+
+<ForumLayout title="Sign In | Forum" description="Sign in to the forum with a link sent to your email.">
+  <div class="narrow">
+    {
+      sent ? (
+        <>
+          <h1>Check your email</h1>
+          <p>
+            If <strong>{email}</strong> can be used to sign in, we have sent a sign-in link to it. The link works once and
+            expires in 15 minutes.
+          </p>
+          <p>
+            Nothing arrived? Check your spam folder, or <a href={`/login/?next=${encodeURIComponent(next)}`}>try again</a>.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>Sign in</h1>
+          {signedOut && (
+            <div class="notice" role="status">
+              <p>You have signed out.</p>
+            </div>
+          )}
+          <p>
+            Enter your email and we will send you a link to sign in. There is no password. If you are new, this also
+            creates your account.
+          </p>
+          {error && (
+            <div class="form-error" role="alert" id="login-error">
+              <p>{error}</p>
+            </div>
+          )}
+          <form method="post" class="form">
+            <input type="hidden" name="next" value={next} />
+            <div class="field">
+              <label for="email">Email address</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                autocomplete="email"
+                required
+                maxlength="254"
+                value={email}
+                aria-invalid={error ? 'true' : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
+              />
+            </div>
+            <Turnstile />
+            <button type="submit" class="button">Send sign-in link</button>
+          </form>
+          <p class="small">
+            Read our <a href="/privacy/">privacy notice</a> to see what we store and why.
+          </p>
+        </>
+      )
+    }
+  </div>
+</ForumLayout>

@@ -165,3 +165,51 @@ a:focus-visible {
 .site-footer p {
   margin: 0;
 }
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem var(--space);
+}
+
+.site-footer a {
+  color: var(--colour-muted);
+}
+
+/* Account link in the main navigation */
+@media (min-width: 40rem) {
+  .nav-list__account {
+    padding-left: calc(var(--space) * 1.25);
+    border-left: 1px solid var(--colour-border);
+  }
+}
+
+.account-link--loading {
+  display: inline-block;
+  min-width: 3.5rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.draft-banner {
+  margin-bottom: calc(var(--space) * 1.5);
+  padding: calc(var(--space) * 0.75) var(--space);
+  background: #fff4d6;
+  border: 1px solid #e6c768;
+  border-radius: 0.25rem;
+}
+
+.draft-banner p {
+  margin: 0;
+}

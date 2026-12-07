@@ -1,0 +1,29 @@
+---
+// Rendered per request. On prerendered pages this runs as a server island
+// (server:defer), so the static pages still show who is signed in.
+interface Props {
+  returnTo: string;
+}
+
+const { returnTo } = Astro.props;
+const user = Astro.locals.user;
+---
+
+{
+  user ? (
+    user.display_name ? (
+      <a href="/account/" class="account-link">
+        <span class="visually-hidden">Your account: </span>
+        {user.display_name}
+      </a>
+    ) : (
+      <a href="/account/setup/" class="account-link">
+        Finish signing up
+      </a>
+    )
+  ) : (
+    <a href={`/login/?next=${encodeURIComponent(returnTo)}`} class="account-link">
+      Sign in
+    </a>
+  )
+}

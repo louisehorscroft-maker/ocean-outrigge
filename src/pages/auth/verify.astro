@@ -1,0 +1,80 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../components/forum/ForumLayout.astro';
+import {
+  consumeLoginToken,
+  createSession,
+  findOrCreateUser,
+  isLoginTokenValid,
+  safeRedirect,
+  setSessionCookie,
+} from '../../lib/auth';
+
+// The emailed link opens this page, and the button below signs in. Email
+// security scanners often open links automatically, so a plain visit must not
+// use up the token.
+let token = Astro.url.searchParams.get('token') ?? '';
+let problem: 'invalid' | 'banned' | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  token = String(form.get('token') ?? '');
+  const login = await consumeLoginToken(token);
+  if (!login) {
+    problem = 'invalid';
+  } else {
+    const { user, isNew } = await findOrCreateUser(login.email);
+    if (user.status === 'banned') {
+      problem = 'banned';
+    } else {
+      setSessionCookie(Astro.cookies, await createSession(user.id), Astro.url);
+      const returnTo = safeRedirect(login.redirect_to);
+      if (isNew || !user.display_name) {
+        return Astro.redirect(`/account/setup/?next=${encodeURIComponent(returnTo)}`, 303);
+      }
+      return Astro.redirect(returnTo, 303);
+    }
+  }
+} else if (!(await isLoginTokenValid(token))) {
+  problem = 'invalid';
+}
+
+if (problem) Astro.response.status = problem === 'banned' ? 403 : 400;
+---
+
+<ForumLayout title="Sign In | Forum" description="Finish signing in to the forum.">
+  <div class="narrow">
+    {
+      problem === 'invalid' && (
+        <>
+          <h1>This link has expired</h1>
+          <p>Sign-in links work once and expire after 15 minutes. This one has expired or has already been used.</p>
+          <p>
+            <a href="/login/" class="button">Get a new link</a>
+          </p>
+        </>
+      )
+    }
+    {
+      problem === 'banned' && (
+        <>
+          <h1>You cannot sign in</h1>
+          <p>This account has been suspended from the forum.</p>
+        </>
+      )
+    }
+    {
+      !problem && (
+        <>
+          <h1>Sign in to the forum</h1>
+          <p>Press the button to finish signing in on this device.</p>
+          <form method="post" class="form">
+            <input type="hidden" name="token" value={token} />
+            <button type="submit" class="button">Sign in</button>
+          </form>
+        </>
+      )
+    }
+  </div>
+</ForumLayout>

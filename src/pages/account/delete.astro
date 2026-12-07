@@ -1,0 +1,72 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../components/forum/ForumLayout.astro';
+import { deleteAccount } from '../../lib/account';
+import { clearSessionCookie, loginPath } from '../../lib/auth';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(loginPath('/account/delete/'));
+}
+
+const isAdmin = user.role === 'admin';
+let error: string | null = null;
+
+if (Astro.request.method === 'POST' && !isAdmin) {
+  const form = await Astro.request.formData();
+  if (form.get('confirm') !== 'yes') {
+    error = 'Tick the box to confirm you want to delete your account.';
+  } else {
+    await deleteAccount(user.id, user.email);
+    clearSessionCookie(Astro.cookies);
+    return Astro.redirect('/account/deleted/', 303);
+  }
+}
+---
+
+<ForumLayout
+  title="Delete Your Account | Forum"
+  description="Delete your forum account."
+  breadcrumbs={[{ label: 'Forum', href: '/forum/' }, { label: 'Your account', href: '/account/' }, { label: 'Delete' }]}
+>
+  <div class="narrow">
+    <h1>Delete your account</h1>
+    {
+      isAdmin ? (
+        <p>
+          Admin accounts cannot be deleted here, so the forum is never left without a moderator. Change the admin in the
+          database first (see FORUM.md).
+        </p>
+      ) : (
+        <>
+          <p>Deleting your account cannot be undone. When you delete it, we:</p>
+          <ul>
+            <li>Remove your email address, display name and club</li>
+            <li>Sign you out on every device and cancel any sign-in links</li>
+            <li>Remove everything you follow and stop all emails</li>
+          </ul>
+          <p>
+            Your posts stay on the forum so conversations still make sense, but they show as by "Deleted member". If you
+            sign in again with the same email, you get a new, empty account.
+          </p>
+          {error && (
+            <div class="form-error" role="alert">
+              <p>{error}</p>
+            </div>
+          )}
+          <form method="post" class="form">
+            <div class="choice">
+              <input type="checkbox" id="confirm" name="confirm" value="yes" required />
+              <label for="confirm">I understand, delete my account</label>
+            </div>
+            <div class="button-row">
+              <button type="submit" class="button button--danger">Delete my account</button>
+              <a href="/account/">Cancel</a>
+            </div>
+          </form>
+        </>
+      )
+    }
+  </div>
+</ForumLayout>
