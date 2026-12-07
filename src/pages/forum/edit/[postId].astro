@@ -1,0 +1,76 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../../components/forum/ForumLayout.astro';
+import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
+import { cleanLine } from '../../../lib/account';
+import { loginPath } from '../../../lib/auth';
+import { pageOfPost, viewerOf } from '../../../lib/forum';
+import { canEditPost, cleanBody, getPostForEdit, updatePost, validateBody, validateTitle } from '../../../lib/posting';
+
+const postId = Astro.params.postId ?? '';
+const post = /^\d+$/.test(postId) ? await getPostForEdit(Number(postId)) : null;
+const user = Astro.locals.user;
+if (!post) {
+  return new Response(null, { status: 404 });
+}
+if (!user) {
+  return Astro.redirect(loginPath(`/forum/edit/${post.id}/`));
+}
+
+const threadPath = `/forum/${post.forum_slug}/${post.thread_id}/`;
+const postUrl = async () => {
+  const page = await pageOfPost(post.thread_id, post.id, viewerOf(user));
+  return `${threadPath}${page > 1 ? `?page=${page}` : ''}#post-${post.id}`;
+};
+// Someone else's post, or the 30 minutes are up
+if (!canEditPost(user, post, post.thread_status)) {
+  return post.user_id === user.id ? Astro.redirect(await postUrl()) : new Response(null, { status: 404 });
+}
+
+// The thread's author can change the title when editing the first post
+const canEditTitle = post.is_first_post === 1 && post.thread_user_id === user.id;
+let title = post.thread_title;
+let body = post.body;
+const errors: PostFormErrors = {};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  body = cleanBody(form.get('body'));
+  errors.body = validateBody(body) ?? undefined;
+  if (canEditTitle) {
+    title = cleanLine(form.get('title'));
+    errors.title = validateTitle(title) ?? undefined;
+  }
+  if (!errors.body && !errors.title) {
+    await updatePost(post, body, canEditTitle ? title : null);
+    return Astro.redirect(await postUrl(), 303);
+  }
+}
+---
+
+<ForumLayout
+  title={`Edit Post | ${post.forum_name}`}
+  description="Edit your post."
+  breadcrumbs={[
+    { label: 'Forum', href: '/forum/' },
+    { label: post.forum_name, href: `/forum/${post.forum_slug}/` },
+    { label: post.thread_title, href: threadPath },
+    { label: 'Edit post' },
+  ]}
+>
+  <div class="narrow">
+    <h1>Edit your post</h1>
+    <p class="forum-intro">You can edit a post for 30 minutes after posting it.</p>
+    <PostForm
+      id="edit"
+      submitLabel="Save changes"
+      withTitle={canEditTitle}
+      title={title}
+      body={body}
+      errors={errors}
+      turnstile={false}
+    />
+    <p><a href={threadPath}>Cancel</a></p>
+  </div>
+</ForumLayout>

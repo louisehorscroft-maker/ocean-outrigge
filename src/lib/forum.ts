@@ -23,6 +23,7 @@ export interface ForumWithStats extends Forum {
 export interface ThreadSummary {
   id: number;
   title: string;
+  status: 'visible' | 'pending' | 'hidden';
   pinned: number;
   locked: number;
   created_at: number;
@@ -62,7 +63,22 @@ export const THREADS_PER_PAGE = 30;
 export const POSTS_PER_PAGE = 50;
 
 /** Slugs used by fixed routes under /forum, which a forum must not use. */
-export const RESERVED_SLUGS = ['past-races'];
+export const RESERVED_SLUGS = ['past-races', 'new', 'edit'];
+
+/** Who is looking. Authors see their own pending posts, admins see everything. */
+export interface Viewer {
+  id: number;
+  isAdmin: boolean;
+}
+
+export function viewerOf(user: { id: number; role: string } | null): Viewer {
+  return user ? { id: user.id, isAdmin: user.role === 'admin' } : { id: 0, isAdmin: false };
+}
+
+// Fixed SQL fragments. The viewer's id and admin flag are always bound as parameters.
+const THREAD_VISIBLE_TO_VIEWER = `(t.status = 'visible' OR (t.status = 'pending' AND t.user_id = ?) OR ? = 1)`;
+const POST_VISIBLE_TO_VIEWER = `(p.status = 'visible' OR (p.status = 'pending' AND p.user_id = ?) OR ? = 1)`;
+const viewerParams = (viewer: Viewer) => [viewer.id, viewer.isAdmin ? 1 : 0];
 
 const FORUM_STATS_SELECT = `
   SELECT f.id, f.slug, f.name, f.description, f.type, f.race_date, f.archived, f.sort_order,
@@ -125,64 +141,78 @@ export async function getViewableForum(slug: string): Promise<Forum | null> {
   return forum;
 }
 
-export async function countVisibleThreads(forumId: number): Promise<number> {
+export async function countThreads(forumId: number, viewer: Viewer): Promise<number> {
   const row = await db()
-    .prepare(`SELECT COUNT(*) AS n FROM threads WHERE forum_id = ? AND status = 'visible'`)
-    .bind(forumId)
+    .prepare(`SELECT COUNT(*) AS n FROM threads t WHERE t.forum_id = ? AND ${THREAD_VISIBLE_TO_VIEWER}`)
+    .bind(forumId, ...viewerParams(viewer))
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
 
-/** Visible threads in a forum, pinned first, then most recent activity. */
-export async function listThreads(forumId: number, page: number): Promise<ThreadSummary[]> {
+/** Threads in a forum the viewer can see, pinned first, then most recent activity. */
+export async function listThreads(forumId: number, page: number, viewer: Viewer): Promise<ThreadSummary[]> {
   const { results } = await db()
     .prepare(
-      `SELECT t.id, t.title, t.pinned, t.locked, t.created_at, t.last_post_at,
+      `SELECT t.id, t.title, t.status, t.pinned, t.locked, t.created_at, t.last_post_at,
          MAX((SELECT COUNT(*) FROM posts p WHERE p.thread_id = t.id AND p.status = 'visible') - 1, 0) AS reply_count,
          u.display_name AS author_name, u.club AS author_club, u.deleted_at AS author_deleted_at
        FROM threads t
        JOIN users u ON u.id = t.user_id
-       WHERE t.forum_id = ? AND t.status = 'visible'
+       WHERE t.forum_id = ? AND ${THREAD_VISIBLE_TO_VIEWER}
        ORDER BY t.pinned DESC, t.last_post_at DESC, t.id DESC
        LIMIT ? OFFSET ?`,
     )
-    .bind(forumId, THREADS_PER_PAGE, (page - 1) * THREADS_PER_PAGE)
+    .bind(forumId, ...viewerParams(viewer), THREADS_PER_PAGE, (page - 1) * THREADS_PER_PAGE)
     .all<ThreadSummary>();
   return results;
 }
 
-/** A visible thread that belongs to the given forum. */
-export async function getVisibleThread(forumId: number, threadId: number): Promise<Thread | null> {
+/** A thread in the given forum that the viewer can see. */
+export async function getThread(forumId: number, threadId: number, viewer: Viewer): Promise<Thread | null> {
   return db()
     .prepare(
-      `SELECT id, forum_id, user_id, title, status, locked, pinned, created_at, last_post_at
-       FROM threads WHERE id = ? AND forum_id = ? AND status = 'visible'`,
+      `SELECT t.id, t.forum_id, t.user_id, t.title, t.status, t.locked, t.pinned, t.created_at, t.last_post_at
+       FROM threads t WHERE t.id = ? AND t.forum_id = ? AND ${THREAD_VISIBLE_TO_VIEWER}`,
     )
-    .bind(threadId, forumId)
+    .bind(threadId, forumId, ...viewerParams(viewer))
     .first<Thread>();
 }
 
-export async function countVisiblePosts(threadId: number): Promise<number> {
+export async function countPosts(threadId: number, viewer: Viewer): Promise<number> {
   const row = await db()
-    .prepare(`SELECT COUNT(*) AS n FROM posts WHERE thread_id = ? AND status = 'visible'`)
-    .bind(threadId)
+    .prepare(`SELECT COUNT(*) AS n FROM posts p WHERE p.thread_id = ? AND ${POST_VISIBLE_TO_VIEWER}`)
+    .bind(threadId, ...viewerParams(viewer))
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
 
-/** Visible posts in a thread, oldest first. */
-export async function listPosts(threadId: number, page: number): Promise<Post[]> {
+/** The page of a thread a post appears on, for the viewer. */
+export async function pageOfPost(threadId: number, postId: number, viewer: Viewer): Promise<number> {
+  const row = await db()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM posts p
+       WHERE p.thread_id = ? AND ${POST_VISIBLE_TO_VIEWER}
+         AND (p.created_at < (SELECT created_at FROM posts WHERE id = ?)
+           OR (p.created_at = (SELECT created_at FROM posts WHERE id = ?) AND p.id <= ?))`,
+    )
+    .bind(threadId, ...viewerParams(viewer), postId, postId, postId)
+    .first<{ n: number }>();
+  return Math.max(1, Math.ceil((row?.n ?? 1) / POSTS_PER_PAGE));
+}
+
+/** Posts in a thread the viewer can see, oldest first. */
+export async function listPosts(threadId: number, page: number, viewer: Viewer): Promise<Post[]> {
   const { results } = await db()
     .prepare(
       `SELECT p.id, p.thread_id, p.user_id, p.body, p.status, p.created_at, p.edited_at,
          u.display_name AS author_name, u.club AS author_club, u.deleted_at AS author_deleted_at
        FROM posts p
        JOIN users u ON u.id = p.user_id
-       WHERE p.thread_id = ? AND p.status = 'visible'
+       WHERE p.thread_id = ? AND ${POST_VISIBLE_TO_VIEWER}
        ORDER BY p.created_at, p.id
        LIMIT ? OFFSET ?`,
     )
-    .bind(threadId, POSTS_PER_PAGE, (page - 1) * POSTS_PER_PAGE)
+    .bind(threadId, ...viewerParams(viewer), POSTS_PER_PAGE, (page - 1) * POSTS_PER_PAGE)
     .all<Post>();
   return results;
 }

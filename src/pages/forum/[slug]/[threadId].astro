@@ -4,35 +4,83 @@ export const prerender = false;
 import ForumLayout from '../../../components/forum/ForumLayout.astro';
 import AuthorName from '../../../components/forum/AuthorName.astro';
 import Pagination from '../../../components/forum/Pagination.astro';
+import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
+import { loginPath } from '../../../lib/auth';
 import {
   POSTS_PER_PAGE,
-  countVisiblePosts,
+  countPosts,
+  getThread,
   getViewableForum,
-  getVisibleThread,
   listPosts,
+  pageOfPost,
+  viewerOf,
 } from '../../../lib/forum';
 import { formatDateTime, isoDateTime, parsePage, renderPostBody } from '../../../lib/format';
+import {
+  RATE_LIMIT_MESSAGE,
+  canEditPost,
+  canPost,
+  canReply,
+  cleanBody,
+  createReply,
+  isOverPostLimit,
+  validateBody,
+} from '../../../lib/posting';
+import { TURNSTILE_FIELD, verifyTurnstile } from '../../../lib/turnstile';
 
+const user = Astro.locals.user;
+const viewer = viewerOf(user);
 const { slug = '', threadId = '' } = Astro.params;
 const page = parsePage(Astro.url.searchParams.get('page'));
 const forum = /^\d+$/.test(threadId) ? await getViewableForum(slug) : null;
-const thread = forum ? await getVisibleThread(forum.id, Number(threadId)) : null;
+const thread = forum ? await getThread(forum.id, Number(threadId), viewer) : null;
 if (!forum || !thread || page === null) {
   return new Response(null, { status: 404 });
 }
 
-const postCount = await countVisiblePosts(thread.id);
+const forumPath = `/forum/${forum.slug}/`;
+const threadPath = `${forumPath}${thread.id}/`;
+const replyAllowed = canReply(user, forum, thread);
+
+// Reply form
+let replyBody = '';
+const replyErrors: PostFormErrors = {};
+if (Astro.request.method === 'POST' && replyAllowed && canPost(user)) {
+  const form = await Astro.request.formData();
+  replyBody = cleanBody(form.get('body'));
+  replyErrors.body = validateBody(replyBody) ?? undefined;
+  if (!replyErrors.body) {
+    if (!(await verifyTurnstile(form.get(TURNSTILE_FIELD), Astro.request.headers.get('CF-Connecting-IP')))) {
+      replyErrors.form = 'The spam check did not work. Please try again.';
+    } else if (await isOverPostLimit(user.id)) {
+      replyErrors.form = RATE_LIMIT_MESSAGE;
+    } else {
+      const { postId, status } = await createReply(user, thread.id, replyBody);
+      const replyPage = await pageOfPost(thread.id, postId, viewer);
+      const query = new URLSearchParams();
+      if (replyPage > 1) query.set('page', String(replyPage));
+      if (status === 'pending') query.set('posted', 'pending');
+      const search = query.size > 0 ? `?${query}` : '';
+      return Astro.redirect(`${threadPath}${search}#post-${postId}`, 303);
+    }
+  }
+  if (replyErrors.body || replyErrors.form) Astro.response.status = 422;
+}
+
+const postCount = await countPosts(thread.id, viewer);
 const totalPages = Math.max(1, Math.ceil(postCount / POSTS_PER_PAGE));
 if (page > totalPages) {
   return new Response(null, { status: 404 });
 }
 
-const posts = await listPosts(thread.id, page);
-const forumPath = `/forum/${forum.slug}/`;
-const threadPath = `${forumPath}${thread.id}/`;
+const posts = await listPosts(thread.id, page, viewer);
 const pageSuffix = page > 1 ? ` (Page ${page})` : '';
-const firstPost = posts[0];
-const description = firstPost ? firstPost.body.replace(/\s+/g, ' ').trim().slice(0, 155) : `A thread in ${forum.name}.`;
+const firstVisible = posts.find((post) => post.status === 'visible');
+const description = firstVisible
+  ? firstVisible.body.replace(/\s+/g, ' ').trim().slice(0, 155)
+  : `A thread in ${forum.name}.`;
+const justPostedPending = Astro.url.searchParams.get('posted') === 'pending';
+const onLastPage = page === totalPages;
 ---
 
 <ForumLayout
@@ -48,8 +96,24 @@ const description = firstPost ? firstPost.body.replace(/\s+/g, ' ').trim().slice
     {thread.title}
     {thread.pinned === 1 && <span class="badge">Pinned</span>}
     {thread.locked === 1 && <span class="badge">Locked</span>}
+    {thread.status === 'pending' && <span class="badge badge--pending">Waiting for approval</span>}
+    {thread.status === 'hidden' && <span class="badge badge--hidden">Hidden</span>}
   </h1>
 
+  {
+    justPostedPending && (
+      <div class="notice notice--success" role="status">
+        <p>Thanks for posting. As a new member, your post will appear for everyone once it has been approved.</p>
+      </div>
+    )
+  }
+  {
+    thread.status === 'pending' && !viewer.isAdmin && (
+      <div class="notice" role="note">
+        <p>This thread is waiting for approval. Only you can see it for now.</p>
+      </div>
+    )
+  }
   {
     forum.archived === 1 && (
       <div class="notice" role="note">
@@ -69,7 +133,10 @@ const description = firstPost ? firstPost.body.replace(/\s+/g, ' ').trim().slice
     {
       posts.map((post) => (
         <li>
-          <article class="post" id={`post-${post.id}`}>
+          <article
+            class:list={['post', { 'post--pending': post.status === 'pending', 'post--hidden': post.status === 'hidden' }]}
+            id={`post-${post.id}`}
+          >
             <header class="post__header">
               <AuthorName {...post} />
               <a class="post__date" href={`#post-${post.id}`}>
@@ -77,7 +144,25 @@ const description = firstPost ? firstPost.body.replace(/\s+/g, ' ').trim().slice
                 {post.edited_at && ' (edited)'}
               </a>
             </header>
+            {post.status === 'pending' && (
+              <p class="post__status">
+                <span class="badge badge--pending">Waiting for approval</span>
+                {post.user_id === viewer.id && ' Only you can see this post for now.'}
+              </p>
+            )}
+            {post.status === 'hidden' && (
+              <p class="post__status">
+                <span class="badge badge--hidden">Hidden</span> Only admins can see this post.
+              </p>
+            )}
             <div class="post__body" set:html={renderPostBody(post.body)} />
+            {canEditPost(user, post, thread.status) && (
+              <p class="post__actions">
+                <a href={`/forum/edit/${post.id}/`}>
+                  Edit <span class="visually-hidden">your post</span>
+                </a>
+              </p>
+            )}
           </article>
         </li>
       ))
@@ -85,4 +170,35 @@ const description = firstPost ? firstPost.body.replace(/\s+/g, ' ').trim().slice
   </ol>
 
   <Pagination page={page} totalPages={totalPages} basePath={threadPath} label="Post pages" />
+
+  {
+    replyAllowed && (onLastPage || replyErrors.body || replyErrors.form) && (
+      <section class="reply" aria-labelledby="reply-heading" id="reply">
+        <h2 id="reply-heading">Reply</h2>
+        {user?.status === 'pending' && <p class="small">As a new member, your reply will be checked before others can see it.</p>}
+        <PostForm id="reply" submitLabel="Post reply" body={replyBody} errors={replyErrors} bodyLabel="Your reply" />
+      </section>
+    )
+  }
+  {
+    replyAllowed && !onLastPage && !(replyErrors.body || replyErrors.form) && (
+      <p class="more-link">
+        <a href={`${threadPath}?page=${totalPages}#reply`}>Go to the last page to reply</a>
+      </p>
+    )
+  }
+  {
+    !user && forum.archived === 0 && thread.locked === 0 && (
+      <p class="more-link">
+        <a href={loginPath(`${threadPath}${page > 1 ? `?page=${page}` : ''}#reply`)}>Sign in to reply</a>
+      </p>
+    )
+  }
+  {
+    user && !user.display_name && forum.archived === 0 && thread.locked === 0 && (
+      <p class="more-link">
+        <a href={`/account/setup/?next=${encodeURIComponent(threadPath)}`}>Choose a display name to reply</a>
+      </p>
+    )
+  }
 </ForumLayout>

@@ -1,0 +1,85 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../../components/forum/ForumLayout.astro';
+import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
+import { loginPath } from '../../../lib/auth';
+import { cleanLine } from '../../../lib/account';
+import { getViewableForum } from '../../../lib/forum';
+import {
+  RATE_LIMIT_MESSAGE,
+  canPost,
+  canStartThread,
+  cleanBody,
+  createThread,
+  isOverPostLimit,
+  validateBody,
+  validateTitle,
+} from '../../../lib/posting';
+import { TURNSTILE_FIELD, verifyTurnstile } from '../../../lib/turnstile';
+
+const forum = await getViewableForum(Astro.params.slug ?? '');
+if (!forum) {
+  return new Response(null, { status: 404 });
+}
+
+const user = Astro.locals.user;
+const forumPath = `/forum/${forum.slug}/`;
+const newPath = `${forumPath}new/`;
+if (!user) {
+  return Astro.redirect(loginPath(newPath));
+}
+if (!user.display_name) {
+  return Astro.redirect(`/account/setup/?next=${encodeURIComponent(newPath)}`);
+}
+if (!canStartThread(user, forum)) {
+  return Astro.redirect(forumPath);
+}
+
+let title = '';
+let body = '';
+const errors: PostFormErrors = {};
+
+if (Astro.request.method === 'POST' && canPost(user)) {
+  const form = await Astro.request.formData();
+  title = cleanLine(form.get('title'));
+  body = cleanBody(form.get('body'));
+  errors.title = validateTitle(title) ?? undefined;
+  errors.body = validateBody(body) ?? undefined;
+
+  if (!errors.title && !errors.body) {
+    if (!(await verifyTurnstile(form.get(TURNSTILE_FIELD), Astro.request.headers.get('CF-Connecting-IP')))) {
+      errors.form = 'The spam check did not work. Please try again.';
+    } else if (await isOverPostLimit(user.id)) {
+      errors.form = RATE_LIMIT_MESSAGE;
+    } else {
+      const { threadId, status } = await createThread(user, forum.id, title, body);
+      const suffix = status === 'pending' ? '?posted=pending' : '';
+      return Astro.redirect(`${forumPath}${threadId}/${suffix}`, 303);
+    }
+  }
+}
+---
+
+<ForumLayout
+  title={`Start a Thread | ${forum.name}`}
+  description={`Start a new thread in ${forum.name}.`}
+  breadcrumbs={[
+    { label: 'Forum', href: '/forum/' },
+    { label: forum.name, href: forumPath },
+    { label: 'Start a thread' },
+  ]}
+>
+  <div class="narrow">
+    <h1>Start a thread</h1>
+    <p class="forum-intro">In {forum.name}.</p>
+    {
+      user.status === 'pending' && (
+        <div class="notice" role="note">
+          <p>As a new member, your thread will be checked before other people can see it.</p>
+        </div>
+      )
+    }
+    <PostForm id="new-thread" submitLabel="Post thread" withTitle title={title} body={body} errors={errors} />
+  </div>
+</ForumLayout>

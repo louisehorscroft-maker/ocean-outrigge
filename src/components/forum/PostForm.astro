@@ -1,0 +1,100 @@
+---
+import Turnstile from '../Turnstile.astro';
+import { BODY_MAX, TITLE_MAX, TITLE_MIN } from '../../lib/posting';
+
+export interface PostFormErrors {
+  title?: string;
+  body?: string;
+  form?: string;
+}
+
+interface Props {
+  /** Prefix for field ids, so more than one form can be on a page */
+  id: string;
+  submitLabel: string;
+  action?: string;
+  withTitle?: boolean;
+  title?: string;
+  body?: string;
+  bodyLabel?: string;
+  errors?: PostFormErrors;
+  turnstile?: boolean;
+  /** Extra hidden fields */
+  hidden?: Record<string, string>;
+}
+
+const {
+  id,
+  submitLabel,
+  action,
+  withTitle = false,
+  title = '',
+  body = '',
+  bodyLabel = 'Message',
+  errors = {},
+  turnstile = true,
+  hidden = {},
+} = Astro.props;
+const hasErrors = !!(errors.title || errors.body || errors.form);
+---
+
+{
+  hasErrors && (
+    <div class="form-error" role="alert" id={`${id}-errors`}>
+      <p>{errors.form ?? 'Please fix the problems below.'}</p>
+    </div>
+  )
+}
+<form method="post" action={action} class="form post-form" novalidate>
+  {Object.entries(hidden).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+  {
+    withTitle && (
+      <div class="field">
+        <label for={`${id}-title`}>Title</label>
+        <p class="hint" id={`${id}-title-hint`}>
+          Between {TITLE_MIN} and {TITLE_MAX} characters. Keep it short and clear.
+        </p>
+        {errors.title && (
+          <p class="field-error" id={`${id}-title-error`}>
+            {errors.title}
+          </p>
+        )}
+        <input
+          type="text"
+          id={`${id}-title`}
+          name="title"
+          required
+          minlength={TITLE_MIN}
+          maxlength={TITLE_MAX}
+          value={title}
+          aria-invalid={errors.title ? 'true' : undefined}
+          aria-describedby={errors.title ? `${id}-title-hint ${id}-title-error` : `${id}-title-hint`}
+        />
+      </div>
+    )
+  }
+  <div class="field">
+    <label for={`${id}-body`}>{bodyLabel}</label>
+    <p class="hint" id={`${id}-body-hint`}>
+      Plain text, up to {BODY_MAX.toLocaleString('en-GB')} characters. Web addresses become links.
+    </p>
+    {
+      errors.body && (
+        <p class="field-error" id={`${id}-body-error`}>
+          {errors.body}
+        </p>
+      )
+    }
+    <textarea
+      id={`${id}-body`}
+      name="body"
+      required
+      maxlength={BODY_MAX}
+      rows="8"
+      aria-invalid={errors.body ? 'true' : undefined}
+      aria-describedby={errors.body ? `${id}-body-hint ${id}-body-error` : `${id}-body-hint`}>{body}</textarea
+    >
+  </div>
+  {turnstile && <Turnstile />}
+  <button type="submit" class="button">{submitLabel}</button>
+</form>

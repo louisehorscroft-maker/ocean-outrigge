@@ -388,3 +388,58 @@ fieldset.field {
 .follow-list form {
   margin: 0;
 }
+
+/* Posting */
+.forum-actions {
+  margin-block: var(--space);
+}
+
+.badge--pending {
+  color: #6b4a00;
+  background: #fff4d6;
+  border-color: #e6c768;
+}
+
+.badge--hidden {
+  color: #7a1712;
+  background: #fdecea;
+  border-color: #f1b5b0;
+}
+
+.post__status .badge:first-child {
+  margin-left: 0;
+}
+
+.post--pending {
+  background: #fffbef;
+  border-color: #e6c768;
+}
+
+.post--hidden {
+  background: #fdf6f5;
+  border-style: dashed;
+}
+
+.post__status {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--colour-muted);
+}
+
+.post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.reply {
+  margin-top: calc(var(--space) * 2);
+  padding-top: var(--space);
+  border-top: 1px solid var(--colour-border);
+}
+
+.reply h2 {
+  margin-top: 0;
+}

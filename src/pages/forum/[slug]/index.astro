@@ -4,24 +4,29 @@ export const prerender = false;
 import ForumLayout from '../../../components/forum/ForumLayout.astro';
 import AuthorName from '../../../components/forum/AuthorName.astro';
 import Pagination from '../../../components/forum/Pagination.astro';
-import { THREADS_PER_PAGE, countVisibleThreads, getViewableForum, listThreads } from '../../../lib/forum';
+import { loginPath } from '../../../lib/auth';
+import { THREADS_PER_PAGE, countThreads, getViewableForum, listThreads, viewerOf } from '../../../lib/forum';
+import { canStartThread } from '../../../lib/posting';
 import { formatDate, formatDateTime, isoDateTime, parsePage, plural } from '../../../lib/format';
 
+const user = Astro.locals.user;
+const viewer = viewerOf(user);
 const forum = await getViewableForum(Astro.params.slug ?? '');
 const page = parsePage(Astro.url.searchParams.get('page'));
 if (!forum || page === null) {
   return new Response(null, { status: 404 });
 }
 
-const threadCount = await countVisibleThreads(forum.id);
+const threadCount = await countThreads(forum.id, viewer);
 const totalPages = Math.max(1, Math.ceil(threadCount / THREADS_PER_PAGE));
 if (page > totalPages) {
   return new Response(null, { status: 404 });
 }
 
-const threads = await listThreads(forum.id, page);
+const threads = await listThreads(forum.id, page, viewer);
 const basePath = `/forum/${forum.slug}/`;
 const finished = forum.archived === 1;
+const showStartButton = canStartThread(user, forum);
 const pageSuffix = page > 1 ? ` (Page ${page})` : '';
 ---
 
@@ -43,6 +48,25 @@ const pageSuffix = page > 1 ? ` (Page ${page})` : '';
   }
 
   {
+    showStartButton && (
+      <p class="forum-actions">
+        <a href={`${basePath}new/`} class="button">
+          Start a thread
+        </a>
+      </p>
+    )
+  }
+  {
+    !user && !finished && (
+      <p class="forum-actions">
+        <a href={loginPath(`${basePath}new/`)} class="button button--secondary">
+          Sign in to start a thread
+        </a>
+      </p>
+    )
+  }
+
+  {
     threads.length > 0 ? (
       <ul class="thread-list">
         {threads.map((thread) => (
@@ -51,6 +75,8 @@ const pageSuffix = page > 1 ? ` (Page ${page})` : '';
               <a href={`${basePath}${thread.id}/`}>{thread.title}</a>
               {thread.pinned === 1 && <span class="badge">Pinned</span>}
               {thread.locked === 1 && <span class="badge">Locked</span>}
+              {thread.status === 'pending' && <span class="badge badge--pending">Waiting for approval</span>}
+              {thread.status === 'hidden' && <span class="badge badge--hidden">Hidden</span>}
             </h2>
             <p class="thread-list__meta">
               <span>
