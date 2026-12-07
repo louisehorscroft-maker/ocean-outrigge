@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { safeRedirect } from '../../lib/auth';
+import { inBackground, notifyNewPosts } from '../../lib/notifications';
 import { setFlash } from '../../lib/flash';
 import {
   approveMember,
@@ -46,6 +47,8 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
   switch (action) {
     case 'approve-member': {
       const published = await approveMember(id);
+      // Tell followers about everything that has just been published
+      inBackground(locals, notifyNewPosts(published.map((post) => post.id)));
       message =
         published.length > 0
           ? `Member approved and ${published.length === 1 ? '1 post' : `${published.length} posts`} published.`

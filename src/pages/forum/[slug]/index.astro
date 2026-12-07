@@ -7,6 +7,8 @@ import Pagination from '../../../components/forum/Pagination.astro';
 import { loginPath } from '../../../lib/auth';
 import { THREADS_PER_PAGE, countThreads, getViewableForum, listThreads, viewerOf } from '../../../lib/forum';
 import { canStartThread } from '../../../lib/posting';
+import FollowButton from '../../../components/forum/FollowButton.astro';
+import { isFollowingForum } from '../../../lib/notifications';
 import { formatDate, formatDateTime, isoDateTime, parsePage, plural } from '../../../lib/format';
 
 const user = Astro.locals.user;
@@ -27,6 +29,8 @@ const threads = await listThreads(forum.id, page, viewer);
 const basePath = `/forum/${forum.slug}/`;
 const finished = forum.archived === 1;
 const showStartButton = canStartThread(user, forum);
+const following = user ? await isFollowingForum(user.id, forum.id) : false;
+const canFollow = !!user?.display_name;
 const pageSuffix = page > 1 ? ` (Page ${page})` : '';
 ---
 
@@ -48,21 +52,36 @@ const pageSuffix = page > 1 ? ` (Page ${page})` : '';
   }
 
   {
-    showStartButton && (
-      <p class="forum-actions">
-        <a href={`${basePath}new/`} class="button">
-          Start a thread
-        </a>
-      </p>
+    !finished && (
+      <div class="forum-actions">
+        {showStartButton && (
+          <a href={`${basePath}new/`} class="button">
+            Start a thread
+          </a>
+        )}
+        {!user && (
+          <a href={loginPath(`${basePath}new/`)} class="button">
+            Sign in to start a thread
+          </a>
+        )}
+        {(canFollow || !user) && (
+          <FollowButton
+            type="forum"
+            id={forum.id}
+            following={following}
+            signedIn={canFollow}
+            returnTo={basePath}
+            noun={forum.type === 'race' ? 'this race' : 'this forum'}
+          />
+        )}
+      </div>
     )
   }
   {
-    !user && !finished && (
-      <p class="forum-actions">
-        <a href={loginPath(`${basePath}new/`)} class="button button--secondary">
-          Sign in to start a thread
-        </a>
-      </p>
+    finished && following && (
+      <div class="forum-actions">
+        <FollowButton type="forum" id={forum.id} following signedIn returnTo={basePath} noun="this race" />
+      </div>
     )
   }
 

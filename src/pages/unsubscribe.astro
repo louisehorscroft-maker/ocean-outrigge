@@ -1,0 +1,106 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../components/forum/ForumLayout.astro';
+import { db } from '../lib/db';
+import { applyUnsubscribe, verifyUnsubscribe } from '../lib/notifications';
+
+const params = Astro.url.searchParams;
+const link = await verifyUnsubscribe(params.get('u'), params.get('s'), params.get('sig'));
+
+// Name of the thread or forum the link is about, for the button wording
+let subject: string | null = null;
+if (link && link.scope !== 'all') {
+  const [type, id] = link.scope.split(':');
+  const row = await db()
+    .prepare(type === 'thread' ? 'SELECT title AS name FROM threads WHERE id = ?' : 'SELECT name FROM forums WHERE id = ?')
+    .bind(Number(id))
+    .first<{ name: string }>();
+  subject = row?.name ?? null;
+}
+const subjectType = link?.scope.startsWith('thread:') ? 'thread' : 'forum';
+
+let done: 'all' | 'one' | null = null;
+if (Astro.request.method === 'POST' && link) {
+  const form = await Astro.request.formData();
+  // Email providers' one-click unsubscribe (RFC 8058) posts List-Unsubscribe=One-Click
+  if (form.get('List-Unsubscribe') === 'One-Click') {
+    await applyUnsubscribe(link.userId, link.scope);
+    return new Response('You have been unsubscribed.', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+  if (form.get('choice') === 'one' && link.scope !== 'all') {
+    await applyUnsubscribe(link.userId, link.scope);
+    done = 'one';
+  } else {
+    await applyUnsubscribe(link.userId, 'all');
+    done = 'all';
+  }
+}
+
+if (!link) Astro.response.status = 400;
+---
+
+<ForumLayout title="Unsubscribe | Forum" description="Stop forum emails.">
+  <div class="narrow">
+    {
+      !link && (
+        <>
+          <h1>This link does not work</h1>
+          <p>
+            The unsubscribe link may have been copied incompletely. You can change your emails on your{' '}
+            <a href="/account/#notifications">account page</a> after signing in.
+          </p>
+        </>
+      )
+    }
+    {
+      done === 'all' && (
+        <>
+          <h1>You have been unsubscribed</h1>
+          <p>We will not send you any more notification emails. You will still get sign-in links when you ask for them.</p>
+          <p>
+            Changed your mind? Turn emails back on from your <a href="/account/#notifications">account page</a>.
+          </p>
+        </>
+      )
+    }
+    {
+      done === 'one' && (
+        <>
+          <h1>Done</h1>
+          <p>
+            You have unfollowed {subject ? `"${subject}"` : `this ${subjectType}`}. You will still get emails about other
+            things you follow.
+          </p>
+          <p>
+            See everything you follow on your <a href="/account/#follows">account page</a>.
+          </p>
+        </>
+      )
+    }
+    {
+      link && !done && (
+        <>
+          <h1>Unsubscribe</h1>
+          <p>Choose which emails to stop. You do not need to sign in.</p>
+          <div class="button-row">
+            {link.scope !== 'all' && (
+              <form method="post">
+                <input type="hidden" name="choice" value="one" />
+                <button type="submit" class="button">
+                  Stop emails about {subject ? `"${subject}"` : `this ${subjectType}`}
+                </button>
+              </form>
+            )}
+            <form method="post">
+              <input type="hidden" name="choice" value="all" />
+              <button type="submit" class:list={['button', { 'button--secondary': link.scope !== 'all' }]}>
+                Unsubscribe from all forum emails
+              </button>
+            </form>
+          </div>
+        </>
+      )
+    }
+  </div>
+</ForumLayout>

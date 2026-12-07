@@ -10,11 +10,12 @@ import { SESSION_COOKIE, clearSessionCookie, deleteAllSessions, getSessionUser, 
  * (not GET or HEAD) must come from a page on this site, so its Origin header
  * must match. Browsers always send Origin on form posts. This backs up Astro's
  * built-in check (security.checkOrigin), which lets requests with no Origin
- * through. The cron endpoint is exempt because it is called by a scheduled
- * Worker and protected by a secret header instead.
+ * through. Exempt: the cron endpoint (called by a scheduled job, protected by
+ * a secret header) and unsubscribe links (signed, and email providers send
+ * one-click unsubscribe requests without an Origin header).
  */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const ORIGIN_EXEMPT_PREFIXES = ['/api/cron/'];
+const ORIGIN_EXEMPT_PREFIXES = ['/api/cron/', '/unsubscribe'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = null;

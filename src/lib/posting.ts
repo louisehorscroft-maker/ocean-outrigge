@@ -82,6 +82,10 @@ export async function createThread(
          VALUES (last_insert_rowid(), ?, ?, ?, ?) RETURNING id`,
       )
       .bind(user.id, body, status, time),
+    // Members follow threads they start
+    db()
+      .prepare('INSERT OR IGNORE INTO thread_follows (user_id, thread_id) SELECT ?, thread_id FROM posts WHERE id = last_insert_rowid()')
+      .bind(user.id),
   ]);
   const threadId = threadResult?.results[0]?.id;
   const postId = postResult?.results[0]?.id;
@@ -101,6 +105,8 @@ export async function createReply(
     db()
       .prepare('INSERT INTO posts (thread_id, user_id, body, status, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id')
       .bind(threadId, user.id, body, status, time),
+    // Members follow threads they reply to
+    db().prepare('INSERT OR IGNORE INTO thread_follows (user_id, thread_id) VALUES (?, ?)').bind(user.id, threadId),
   ];
   if (status === 'visible') {
     statements.push(db().prepare('UPDATE threads SET last_post_at = ? WHERE id = ?').bind(time, threadId));

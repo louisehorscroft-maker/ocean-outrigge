@@ -16,6 +16,7 @@ import {
   validateBody,
   validateTitle,
 } from '../../../lib/posting';
+import { inBackground, notifyNewPost } from '../../../lib/notifications';
 import { TURNSTILE_FIELD, verifyTurnstile } from '../../../lib/turnstile';
 
 const forum = await getViewableForum(Astro.params.slug ?? '');
@@ -53,7 +54,8 @@ if (Astro.request.method === 'POST' && canPost(user)) {
     } else if (await isOverPostLimit(user.id)) {
       errors.form = RATE_LIMIT_MESSAGE;
     } else {
-      const { threadId, status } = await createThread(user, forum.id, title, body);
+      const { threadId, postId, status } = await createThread(user, forum.id, title, body);
+      if (status === 'visible') inBackground(Astro.locals, notifyNewPost(postId));
       const suffix = status === 'pending' ? '?posted=pending' : '';
       return Astro.redirect(`${forumPath}${threadId}/${suffix}`, 303);
     }

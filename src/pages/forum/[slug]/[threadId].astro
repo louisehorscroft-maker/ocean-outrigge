@@ -6,6 +6,7 @@ import AuthorName from '../../../components/forum/AuthorName.astro';
 import Pagination from '../../../components/forum/Pagination.astro';
 import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
 import AdminButton from '../../../components/admin/AdminButton.astro';
+import FollowButton from '../../../components/forum/FollowButton.astro';
 import { loginPath } from '../../../lib/auth';
 import {
   POSTS_PER_PAGE,
@@ -27,6 +28,7 @@ import {
   isOverPostLimit,
   validateBody,
 } from '../../../lib/posting';
+import { inBackground, isFollowingThread, notifyNewPost } from '../../../lib/notifications';
 import { TURNSTILE_FIELD, verifyTurnstile } from '../../../lib/turnstile';
 
 const user = Astro.locals.user;
@@ -57,6 +59,7 @@ if (Astro.request.method === 'POST' && replyAllowed && canPost(user)) {
       replyErrors.form = RATE_LIMIT_MESSAGE;
     } else {
       const { postId, status } = await createReply(user, thread.id, replyBody);
+      if (status === 'visible') inBackground(Astro.locals, notifyNewPost(postId));
       const replyPage = await pageOfPost(thread.id, postId, viewer);
       const query = new URLSearchParams();
       if (replyPage > 1) query.set('page', String(replyPage));
@@ -83,6 +86,8 @@ const description = firstVisible
 const justPostedPending = Astro.url.searchParams.get('posted') === 'pending';
 const onLastPage = page === totalPages;
 const currentPath = `${threadPath}${page > 1 ? `?page=${page}` : ''}`;
+const followingThread = user ? await isFollowingThread(user.id, thread.id) : false;
+const canFollowThread = !!user?.display_name && forum.archived === 0;
 ---
 
 <ForumLayout
@@ -155,6 +160,21 @@ const currentPath = `${threadPath}${page > 1 ? `?page=${page}` : ''}`;
     forum.archived !== 1 && thread.locked === 1 && (
       <div class="notice" role="note">
         <p>This thread is locked, so no new replies can be added.</p>
+      </div>
+    )
+  }
+
+  {
+    (canFollowThread || followingThread || (!user && forum.archived === 0)) && (
+      <div class="forum-actions">
+        <FollowButton
+          type="thread"
+          id={thread.id}
+          following={followingThread}
+          signedIn={!!user?.display_name}
+          returnTo={currentPath}
+          noun="this thread"
+        />
       </div>
     )
   }
