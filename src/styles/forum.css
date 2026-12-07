@@ -1,0 +1,184 @@
+/* Forum styles, built on the variables in global.css */
+
+.forum h1 {
+  margin-bottom: calc(var(--space) * 0.5);
+}
+
+.forum-intro {
+  color: var(--colour-muted);
+}
+
+/* Breadcrumbs */
+.breadcrumbs {
+  margin-bottom: var(--space);
+  font-size: 0.9375rem;
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breadcrumbs li:not(:last-child)::after {
+  content: '/';
+  margin-left: 0.25rem;
+  color: var(--colour-muted);
+}
+
+.breadcrumbs [aria-current='page'] {
+  color: var(--colour-muted);
+}
+
+/* Notices */
+.notice {
+  margin-block: var(--space);
+  padding: calc(var(--space) * 0.75) var(--space);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-left: 4px solid var(--colour-accent);
+  border-radius: 0.25rem;
+}
+
+.notice p {
+  margin: 0;
+}
+
+/* Lists of forums and threads */
+.forum-list,
+.thread-list {
+  margin: var(--space) 0 calc(var(--space) * 2);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--colour-border);
+}
+
+.forum-list__item,
+.thread-list__item {
+  padding-block: var(--space);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.forum-list__name,
+.thread-list__title {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.forum-list__description {
+  margin: 0 0 0.25rem;
+}
+
+.forum-list__meta,
+.thread-list__meta {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--colour-muted);
+}
+
+.thread-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--colour-accent);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: 999px;
+}
+
+/* Authors */
+.author__name {
+  font-weight: 600;
+  color: var(--colour-text);
+}
+
+.author__club {
+  margin-left: 0.4rem;
+  font-weight: 400;
+  color: var(--colour-muted);
+}
+
+.author__club::before {
+  content: '(';
+}
+
+.author__club::after {
+  content: ')';
+}
+
+.author--deleted .author__name {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--colour-muted);
+}
+
+/* Posts */
+.post-list {
+  margin: var(--space) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post {
+  margin-bottom: var(--space);
+  padding: var(--space);
+  border: 1px solid var(--colour-border);
+  border-radius: 0.5rem;
+}
+
+.post__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: calc(var(--space) * 0.75);
+  padding-bottom: calc(var(--space) * 0.5);
+  border-bottom: 1px solid var(--colour-border);
+  font-size: 0.9375rem;
+}
+
+.post__date {
+  color: var(--colour-muted);
+}
+
+.post__body {
+  overflow-wrap: anywhere;
+}
+
+.post__body p:last-child {
+  margin-bottom: 0;
+}
+
+/* Pagination */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  margin-block: calc(var(--space) * 1.5);
+}
+
+.pagination__status {
+  color: var(--colour-muted);
+  font-size: 0.9375rem;
+}
+
+.pagination__spacer {
+  min-width: 4rem;
+}
+
+.more-link {
+  margin-top: calc(var(--space) * 2);
+}

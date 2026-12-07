@@ -1,0 +1,37 @@
+---
+import type { ForumWithStats } from '../../lib/forum';
+import { formatDate, formatDateTime, isoDateTime, plural } from '../../lib/format';
+
+interface Props {
+  forums: ForumWithStats[];
+}
+
+const { forums } = Astro.props;
+---
+
+<ul class="forum-list">
+  {
+    forums.map((forum) => (
+      <li class="forum-list__item">
+        <h3 class="forum-list__name">
+          <a href={`/forum/${forum.slug}/`}>{forum.name}</a>
+        </h3>
+        {forum.race_date && (
+          <p class="forum-list__meta">Race date: {formatDate(forum.race_date)}</p>
+        )}
+        {forum.description && <p class="forum-list__description">{forum.description}</p>}
+        <p class="forum-list__meta">
+          {plural(forum.thread_count, 'thread')}
+          {forum.last_activity && forum.latest_thread_id && (
+            <>
+              {' · Latest: '}
+              <a href={`/forum/${forum.slug}/${forum.latest_thread_id}/`}>{forum.latest_thread_title}</a>
+              {', '}
+              <time datetime={isoDateTime(forum.last_activity)}>{formatDateTime(forum.last_activity)}</time>
+            </>
+          )}
+        </p>
+      </li>
+    ))
+  }
+</ul>

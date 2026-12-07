@@ -1,0 +1,38 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../components/forum/ForumLayout.astro';
+import { listPastRaces } from '../../lib/forum';
+import { formatDate, plural } from '../../lib/format';
+
+const races = await listPastRaces();
+---
+
+<ForumLayout
+  title="Past Races | Forum"
+  description="Forums for races that have finished, kept for reference."
+  breadcrumbs={[{ label: 'Forum', href: '/forum/' }, { label: 'Past races' }]}
+>
+  <h1>Past races</h1>
+  <p class="forum-intro">These races have finished. Their forums are kept for reference and are closed to new posts.</p>
+
+  {
+    races.length > 0 ? (
+      <ul class="forum-list">
+        {races.map((race) => (
+          <li class="forum-list__item">
+            <h2 class="forum-list__name">
+              <a href={`/forum/${race.slug}/`}>{race.name}</a>
+            </h2>
+            <p class="forum-list__meta">
+              {race.race_date ? `${formatDate(race.race_date)} · ` : ''}
+              {plural(race.thread_count, 'thread')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p>There are no past races yet.</p>
+    )
+  }
+</ForumLayout>

@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs, { type Crumb } from './Breadcrumbs.astro';
+import '../../styles/forum.css';
+
+interface Props {
+  title: string;
+  description: string;
+  breadcrumbs?: Crumb[];
+}
+
+const { title, description, breadcrumbs = [] } = Astro.props;
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="forum">
+    {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
+    <slot />
+  </div>
+</BaseLayout>

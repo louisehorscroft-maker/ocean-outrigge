@@ -10,6 +10,11 @@ Run these from the repo root.
 - `npm run build`: Build the static site to `dist/`
 - `npm run check`: Run Astro and TypeScript checks
 - `npm run deploy`: Build and deploy to Cloudflare Workers with Wrangler
+- `npm run db:migrate`: Apply migrations to the local D1 database
+- `npm run db:seed`: Load `seed.sql` into the local D1 database
+- `npm run db:reset`: Wipe the local database, then migrate and seed it
+
+Only use the local database (`--local`). Never run anything with `--remote`, and never deploy, unless the site owner explicitly asks.
 
 ## Structure
 
@@ -17,10 +22,15 @@ The main files and folders are listed below.
 
 - `src/layouts/BaseLayout.astro`: Shared page shell with header, footer and meta tags
 - `src/components/`: Header and footer components
-- `src/pages/`: One file per page (Home, About, Contact, 404)
+- `src/pages/`: One file per page (Home, About, Contact, 404). These stay prerendered.
+- `src/pages/forum/`: Forum routes, server rendered with `export const prerender = false`
+- `src/components/forum/`: Forum layout, breadcrumbs, pagination and author components
+- `src/lib/`: Database queries (plain SQL with D1 prepare/bind, always bound parameters) and formatting helpers
+- `migrations/`: D1 migrations. `seed.sql` holds local test data and is not a migration.
 - `src/styles/global.css`: Global styles, light mode only
 - `public/robots.txt`: Blocks crawlers while the site is being built
-- `wrangler.jsonc`: Cloudflare Workers config
+- `wrangler.jsonc`: Cloudflare Workers config, including the `DB` binding
+- `.dev.vars`: Local secrets (not committed). See `.dev.vars.example`.
 
 ## Pre-launch
 

@@ -1,0 +1,41 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../components/forum/ForumLayout.astro';
+import ForumList from '../../components/forum/ForumList.astro';
+import { countPastRaces, listActiveForums } from '../../lib/forum';
+
+const [forums, pastRaceCount] = await Promise.all([listActiveForums(), countPastRaces()]);
+const communityForums = forums.filter((forum) => forum.type !== 'race');
+const raceForums = forums.filter((forum) => forum.type === 'race');
+---
+
+<ForumLayout
+  title="Community Forums | Forum"
+  description="Talk to other outrigger paddlers, find seats and boats to hire, and plan for upcoming races."
+>
+  <h1>Forum</h1>
+  <p class="forum-intro">
+    Talk to other paddlers, find a seat or a boat, and get ready for upcoming races. Anyone can read the forum.
+  </p>
+
+  <section aria-labelledby="community-forums">
+    <h2 id="community-forums">Community forums</h2>
+    <p>General chat, plus boats and seats for crews looking to fill a gap.</p>
+    {communityForums.length > 0 ? <ForumList forums={communityForums} /> : <p>No forums yet.</p>}
+  </section>
+
+  <section aria-labelledby="race-forums">
+    <h2 id="race-forums">Race forums</h2>
+    <p>Each upcoming race has its own forum for crews, logistics and questions.</p>
+    {raceForums.length > 0 ? <ForumList forums={raceForums} /> : <p>No upcoming races at the moment.</p>}
+  </section>
+
+  {
+    pastRaceCount > 0 && (
+      <p class="more-link">
+        <a href="/forum/past-races/">See forums for past races</a>
+      </p>
+    )
+  }
+</ForumLayout>

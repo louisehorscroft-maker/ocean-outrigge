@@ -10,6 +10,16 @@
     "binding": "ASSETS",
     "directory": "./dist"
   },
+  // database_id is a placeholder until the remote database is created with
+  // `npx wrangler d1 create ocean-outrigger`. Local development does not need it.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ocean-outrigger",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "enabled": true
   }

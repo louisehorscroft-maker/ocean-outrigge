@@ -1,0 +1,88 @@
+---
+export const prerender = false;
+
+import ForumLayout from '../../../components/forum/ForumLayout.astro';
+import AuthorName from '../../../components/forum/AuthorName.astro';
+import Pagination from '../../../components/forum/Pagination.astro';
+import {
+  POSTS_PER_PAGE,
+  countVisiblePosts,
+  getViewableForum,
+  getVisibleThread,
+  listPosts,
+} from '../../../lib/forum';
+import { formatDateTime, isoDateTime, parsePage, renderPostBody } from '../../../lib/format';
+
+const { slug = '', threadId = '' } = Astro.params;
+const page = parsePage(Astro.url.searchParams.get('page'));
+const forum = /^\d+$/.test(threadId) ? await getViewableForum(slug) : null;
+const thread = forum ? await getVisibleThread(forum.id, Number(threadId)) : null;
+if (!forum || !thread || page === null) {
+  return new Response(null, { status: 404 });
+}
+
+const postCount = await countVisiblePosts(thread.id);
+const totalPages = Math.max(1, Math.ceil(postCount / POSTS_PER_PAGE));
+if (page > totalPages) {
+  return new Response(null, { status: 404 });
+}
+
+const posts = await listPosts(thread.id, page);
+const forumPath = `/forum/${forum.slug}/`;
+const threadPath = `${forumPath}${thread.id}/`;
+const pageSuffix = page > 1 ? ` (Page ${page})` : '';
+const firstPost = posts[0];
+const description = firstPost ? firstPost.body.replace(/\s+/g, ' ').trim().slice(0, 155) : `A thread in ${forum.name}.`;
+---
+
+<ForumLayout
+  title={`${thread.title}${pageSuffix} | ${forum.name}`}
+  description={description}
+  breadcrumbs={[
+    { label: 'Forum', href: '/forum/' },
+    { label: forum.name, href: forumPath },
+    { label: thread.title },
+  ]}
+>
+  <h1>
+    {thread.title}
+    {thread.pinned === 1 && <span class="badge">Pinned</span>}
+    {thread.locked === 1 && <span class="badge">Locked</span>}
+  </h1>
+
+  {
+    forum.archived === 1 && (
+      <div class="notice" role="note">
+        <p>This race has finished. The forum is kept for reference and is closed to new posts.</p>
+      </div>
+    )
+  }
+  {
+    forum.archived !== 1 && thread.locked === 1 && (
+      <div class="notice" role="note">
+        <p>This thread is locked, so no new replies can be added.</p>
+      </div>
+    )
+  }
+
+  <ol class="post-list">
+    {
+      posts.map((post) => (
+        <li>
+          <article class="post" id={`post-${post.id}`}>
+            <header class="post__header">
+              <AuthorName {...post} />
+              <a class="post__date" href={`#post-${post.id}`}>
+                <time datetime={isoDateTime(post.created_at)}>{formatDateTime(post.created_at)}</time>
+                {post.edited_at && ' (edited)'}
+              </a>
+            </header>
+            <div class="post__body" set:html={renderPostBody(post.body)} />
+          </article>
+        </li>
+      ))
+    }
+  </ol>
+
+  <Pagination page={page} totalPages={totalPages} basePath={threadPath} label="Post pages" />
+</ForumLayout>

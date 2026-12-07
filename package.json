@@ -10,10 +10,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check",
+    "check": "wrangler types && astro check",
     "deploy": "astro build && wrangler deploy",
     "astro": "astro",
-    "generate-types": "wrangler types"
+    "generate-types": "wrangler types",
+    "db:migrate": "wrangler d1 migrations apply ocean-outrigger --local",
+    "db:seed": "wrangler d1 execute ocean-outrigger --local --file=seed.sql",
+    "db:reset": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate && npm run db:seed"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",

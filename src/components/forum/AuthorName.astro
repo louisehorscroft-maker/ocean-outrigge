@@ -1,0 +1,15 @@
+---
+import { authorDisplay } from '../../lib/format';
+
+interface Props {
+  author_name: string | null;
+  author_club: string | null;
+  author_deleted_at: number | null;
+}
+
+const { name, club, deleted } = authorDisplay(Astro.props);
+---
+
+<span class:list={['author', { 'author--deleted': deleted }]}>
+  <span class="author__name">{name}</span>{club && <span class="author__club">{club}</span>}
+</span>
