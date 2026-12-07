@@ -1,4 +1,5 @@
 ---
+import { env } from 'cloudflare:workers';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumbs, { type Crumb } from './Breadcrumbs.astro';
 import { takeFlash } from '../../lib/flash';
@@ -8,13 +9,19 @@ interface Props {
   title: string;
   description: string;
   breadcrumbs?: Crumb[];
+  /** Path of the canonical version of this page, such as /forum/general-discussion/?page=2 */
+  canonicalPath?: string;
+  /** Keep out of search results even after launch (sign-in, account and admin pages) */
+  noindex?: boolean;
 }
 
-const { title, description, breadcrumbs = [] } = Astro.props;
+const { title, description, breadcrumbs = [], canonicalPath, noindex = false } = Astro.props;
+const canonical =
+  canonicalPath && !Astro.isPrerendered ? new URL(canonicalPath, env.SITE_URL || Astro.url.origin).toString() : undefined;
 const flash = Astro.isPrerendered ? null : takeFlash(Astro.cookies);
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} canonical={canonical} noindex={noindex}>
   <div class="forum">
     {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
     {

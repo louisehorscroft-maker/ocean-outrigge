@@ -104,3 +104,20 @@ export function parsePage(value: string | null): number | null {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
+
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+
+/**
+ * Title case for meta titles (house style), such as "Boat Hire and Seats".
+ * Words that already contain capitals (OC6, McDonald) are left alone.
+ */
+export function titleCase(text: string): string {
+  return text
+    .split(' ')
+    .map((word, index) => {
+      if (/[A-Z]/.test(word.slice(1))) return word;
+      if (index > 0 && SMALL_WORDS.has(word.toLowerCase())) return word.toLowerCase();
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}

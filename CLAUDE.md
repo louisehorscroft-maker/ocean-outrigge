@@ -1,6 +1,6 @@
 # Ocean Outrigger
 
-Astro static site, deployed to Cloudflare Workers as static assets.
+Astro site with a community forum, deployed as a Cloudflare Worker with a D1 database. Existing pages are prerendered. See FORUM.md for how the forum works, moderation and the go-live checklist.
 
 ## Commands
 
@@ -12,7 +12,7 @@ Run these from the repo root.
 - `npm run deploy`: Build and deploy to Cloudflare Workers with Wrangler
 - `npm run db:migrate`: Apply migrations to the local D1 database
 - `npm run db:seed`: Load `seed.sql` into the local D1 database
-- `npm run db:reset`: Wipe the local database, then migrate and seed it
+- `npm run db:reset`: Wipe the local database, then migrate and seed it. Stop the dev server first.
 
 Only use the local database (`--local`). Never run anything with `--remote`, and never deploy, unless the site owner explicitly asks.
 
@@ -40,7 +40,7 @@ The main files and folders are listed below.
 
 ## Pre-launch
 
-The site is not yet launched. Before launch, remove the `noindex` robots meta tag in `BaseLayout.astro` and update `public/robots.txt` to allow crawling.
+The site is not yet launched. At launch, set `PRE_LAUNCH` to `false` in `src/layouts/BaseLayout.astro` (private pages pass `noindex` and stay out of search results) and update `public/robots.txt` to allow crawling.
 
 ## House rules for content and copy
 

@@ -9,7 +9,7 @@ import { THREADS_PER_PAGE, countThreads, getViewableForum, listThreads, viewerOf
 import { canStartThread } from '../../../lib/posting';
 import FollowButton from '../../../components/forum/FollowButton.astro';
 import { isFollowingForum } from '../../../lib/notifications';
-import { formatDate, formatDateTime, isoDateTime, parsePage, plural } from '../../../lib/format';
+import { titleCase, formatDate, formatDateTime, isoDateTime, parsePage, plural } from '../../../lib/format';
 
 const user = Astro.locals.user;
 const viewer = viewerOf(user);
@@ -34,8 +34,8 @@ const canFollow = !!user?.display_name;
 const pageSuffix = page > 1 ? ` (Page ${page})` : '';
 ---
 
-<ForumLayout
-  title={`${forum.name}${pageSuffix} | Forum`}
+<ForumLayout canonicalPath={page > 1 ? `${basePath}?page=${page}` : basePath}
+  title={`${titleCase(forum.name)}${pageSuffix} | Forum`}
   description={forum.description || `Threads in ${forum.name}.`}
   breadcrumbs={[{ label: 'Forum', href: '/forum/' }, { label: forum.name }]}
 >

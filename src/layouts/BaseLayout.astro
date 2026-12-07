@@ -3,12 +3,24 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 
+/**
+ * While the site is being built, every page is noindex. At launch, set this
+ * to false: public pages can then be indexed, and pages that pass `noindex`
+ * (sign-in, account, admin) stay out of search results.
+ */
+const PRE_LAUNCH = true;
+
 interface Props {
   title: string;
   description?: string;
+  /** Absolute canonical URL */
+  canonical?: string;
+  /** Keep this page out of search engines even after launch */
+  noindex?: boolean;
 }
 
-const { title, description = 'Ocean Outrigger website.' } = Astro.props;
+const { title, description = 'Ocean Outrigger website.', canonical, noindex = false } = Astro.props;
+const robots = PRE_LAUNCH || noindex ? 'noindex, nofollow' : undefined;
 ---
 
 <!doctype html>
@@ -17,15 +29,16 @@ const { title, description = 'Ocean Outrigger website.' } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <!-- Remove before launch so the site can be indexed -->
-    <meta name="robots" content="noindex, nofollow" />
+    {robots && <meta name="robots" content={robots} />}
     <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={canonical} />}
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
   </head>
   <body>
+    <a href="#main" class="skip-link">Skip to main content</a>
     <Header />
-    <main id="main" class="container">
+    <main id="main" class="container" tabindex="-1">
       <slot />
     </main>
     <Footer />

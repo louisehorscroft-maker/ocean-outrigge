@@ -72,7 +72,7 @@ if (Astro.request.method === 'POST') {
 const signedOut = Astro.url.searchParams.has('signed-out');
 ---
 
-<ForumLayout title="Sign In | Forum" description="Sign in to the forum with a link sent to your email.">
+<ForumLayout noindex title="Sign In | Forum" description="Sign in to the forum with a link sent to your email.">
   <div class="narrow">
     {
       sent ? (

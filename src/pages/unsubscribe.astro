@@ -40,7 +40,7 @@ if (Astro.request.method === 'POST' && link) {
 if (!link) Astro.response.status = 400;
 ---
 
-<ForumLayout title="Unsubscribe | Forum" description="Stop forum emails.">
+<ForumLayout noindex title="Unsubscribe | Forum" description="Stop forum emails.">
   <div class="narrow">
     {
       !link && (

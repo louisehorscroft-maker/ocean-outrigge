@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 
+import { titleCase } from '../../../lib/format';
 import ForumLayout from '../../../components/forum/ForumLayout.astro';
 import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
 import { loginPath } from '../../../lib/auth';
@@ -63,8 +64,8 @@ if (Astro.request.method === 'POST' && canPost(user)) {
 }
 ---
 
-<ForumLayout
-  title={`Start a Thread | ${forum.name}`}
+<ForumLayout noindex
+  title={`Start a Thread | ${titleCase(forum.name)}`}
   description={`Start a new thread in ${forum.name}.`}
   breadcrumbs={[
     { label: 'Forum', href: '/forum/' },

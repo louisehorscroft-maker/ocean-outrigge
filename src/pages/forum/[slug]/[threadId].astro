@@ -17,7 +17,7 @@ import {
   pageOfPost,
   viewerOf,
 } from '../../../lib/forum';
-import { formatDateTime, isoDateTime, parsePage, renderPostBody } from '../../../lib/format';
+import { titleCase, formatDateTime, isoDateTime, parsePage, renderPostBody } from '../../../lib/format';
 import {
   RATE_LIMIT_MESSAGE,
   canEditPost,
@@ -90,8 +90,8 @@ const followingThread = user ? await isFollowingThread(user.id, thread.id) : fal
 const canFollowThread = !!user?.display_name && forum.archived === 0;
 ---
 
-<ForumLayout
-  title={`${thread.title}${pageSuffix} | ${forum.name}`}
+<ForumLayout canonicalPath={currentPath}
+  title={`${thread.title}${pageSuffix} | ${titleCase(forum.name)}`}
   description={description}
   breadcrumbs={[
     { label: 'Forum', href: '/forum/' },

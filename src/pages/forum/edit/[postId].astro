@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 
+import { titleCase } from '../../../lib/format';
 import ForumLayout from '../../../components/forum/ForumLayout.astro';
 import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
 import { cleanLine } from '../../../lib/account';
@@ -49,8 +50,8 @@ if (Astro.request.method === 'POST') {
 }
 ---
 
-<ForumLayout
-  title={`Edit Post | ${post.forum_name}`}
+<ForumLayout noindex
+  title={`Edit Post | ${titleCase(post.forum_name)}`}
   description="Edit your post."
   breadcrumbs={[
     { label: 'Forum', href: '/forum/' },

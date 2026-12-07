@@ -43,7 +43,7 @@ if (Astro.request.method === 'POST') {
 if (problem) Astro.response.status = problem === 'banned' ? 403 : 400;
 ---
 
-<ForumLayout title="Sign In | Forum" description="Finish signing in to the forum.">
+<ForumLayout noindex title="Sign In | Forum" description="Finish signing in to the forum.">
   <div class="narrow">
     {
       problem === 'invalid' && (
