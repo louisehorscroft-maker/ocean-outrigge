@@ -213,3 +213,21 @@ a:focus-visible {
 .draft-banner p {
   margin: 0;
 }
+
+.account-link--admin {
+  margin-left: 1rem;
+}
+
+.count-badge {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 0.3rem;
+  padding: 0 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: #ffffff;
+  background: #b3261e;
+  border-radius: 999px;
+}

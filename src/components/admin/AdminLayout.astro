@@ -1,0 +1,41 @@
+---
+import ForumLayout from '../forum/ForumLayout.astro';
+import { countPendingPosts } from '../../lib/moderation';
+
+interface Props {
+  title: string;
+  heading: string;
+  current: 'queue' | 'members' | 'forums';
+  breadcrumbs?: { label: string; href?: string }[];
+}
+
+const { title, heading, current, breadcrumbs } = Astro.props;
+const pending = await countPendingPosts();
+const tabs = [
+  { key: 'queue', href: '/admin/', label: pending > 0 ? `Approval queue (${pending})` : 'Approval queue' },
+  { key: 'members', href: '/admin/members/', label: 'Members' },
+  { key: 'forums', href: '/admin/forums/', label: 'Forums' },
+];
+---
+
+<ForumLayout
+  title={`${title} | Admin`}
+  description="Forum moderation."
+  breadcrumbs={breadcrumbs ?? [{ label: 'Forum', href: '/forum/' }, { label: 'Admin' }]}
+>
+  <h1>{heading}</h1>
+  <nav class="admin-tabs" aria-label="Admin">
+    <ul>
+      {
+        tabs.map((tab) => (
+          <li>
+            <a href={tab.href} aria-current={tab.key === current ? 'page' : undefined}>
+              {tab.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <slot />
+</ForumLayout>

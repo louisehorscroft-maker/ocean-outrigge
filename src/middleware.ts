@@ -46,6 +46,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
+  // Admin pages do not exist as far as anyone else is concerned
+  if ((url.pathname === '/admin' || url.pathname.startsWith('/admin/')) && context.locals.user?.role !== 'admin') {
+    return new Response(null, { status: 404 });
+  }
+
   const response = await next();
   // Pages that depend on who is signed in must never be cached
   if (context.cookies.has(SESSION_COOKIE) || context.locals.user) {

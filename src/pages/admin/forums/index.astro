@@ -1,0 +1,126 @@
+---
+export const prerender = false;
+
+import AdminLayout from '../../../components/admin/AdminLayout.astro';
+import AdminButton from '../../../components/admin/AdminButton.astro';
+import ForumForm from '../../../components/admin/ForumForm.astro';
+import { setFlash } from '../../../lib/flash';
+import { readForumForm } from '../../../lib/forum-form';
+import { formatDate, plural } from '../../../lib/format';
+import { type ForumErrors, type ForumInput, FORUM_TYPES, createForum, isAdmin, listAllForums, validateForum } from '../../../lib/moderation';
+
+if (!isAdmin(Astro.locals.user)) {
+  return new Response(null, { status: 404 });
+}
+
+let values: ForumInput = { name: '', slug: '', description: '', type: 'race', race_date: null };
+let errors: ForumErrors = {};
+
+if (Astro.request.method === 'POST') {
+  values = readForumForm(await Astro.request.formData());
+  errors = await validateForum(values, null);
+  if (Object.keys(errors).every((key) => !errors[key as keyof ForumErrors])) {
+    await createForum(values);
+    setFlash(Astro.cookies, `${values.name} has been added.`);
+    return Astro.redirect('/admin/forums/', 303);
+  }
+}
+
+const forums = await listAllForums();
+const active = forums.filter((forum) => !forum.archived);
+const archived = forums.filter((forum) => forum.archived);
+const typeLabel = (type: string) => FORUM_TYPES.find((t) => t.value === type)?.label ?? type;
+---
+
+<AdminLayout title="Forums" heading="Forums" current="forums">
+  <section aria-labelledby="active-forums">
+    <h2 id="active-forums">Active forums</h2>
+    <p>
+      The order here is the order on the forum page, where community and race forums are shown in separate sections.
+    </p>
+    <ul class="admin-forum-list">
+      {
+        active.map((forum, index) => (
+          <li>
+            <div>
+              <p class="admin-forum-list__name">
+                <a href={`/forum/${forum.slug}/`}>{forum.name}</a> <span class="badge">{typeLabel(forum.type)}</span>
+              </p>
+              <p class="small">
+                /forum/{forum.slug}/ · {plural(forum.thread_count, 'thread')}
+                {forum.race_date && ` · ${formatDate(forum.race_date)}`}
+              </p>
+            </div>
+            <div class="button-row">
+              {index > 0 && (
+                <AdminButton action="move-forum-up" id={forum.id} returnTo="/admin/forums/" context={forum.name}>
+                  Move up
+                </AdminButton>
+              )}
+              {index < active.length - 1 && (
+                <AdminButton action="move-forum-down" id={forum.id} returnTo="/admin/forums/" context={forum.name}>
+                  Move down
+                </AdminButton>
+              )}
+              <a href={`/admin/forums/${forum.id}/`} class="button button--small button--secondary">
+                Edit <span class="visually-hidden">{forum.name}</span>
+              </a>
+              <AdminButton
+                action="archive-forum"
+                id={forum.id}
+                returnTo="/admin/forums/"
+                context={forum.name}
+                confirm={
+                  forum.type === 'race'
+                    ? `Archive ${forum.name}? It will move to past races and close to new posts.`
+                    : `Archive ${forum.name}? It will be hidden from the forum.`
+                }
+              >
+                Archive
+              </AdminButton>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  {
+    archived.length > 0 && (
+      <section aria-labelledby="archived-forums">
+        <h2 id="archived-forums">Archived forums</h2>
+        <p>Archived race forums stay readable under past races. Other archived forums are hidden.</p>
+        <ul class="admin-forum-list">
+          {archived.map((forum) => (
+            <li>
+              <div>
+                <p class="admin-forum-list__name">
+                  {forum.type === 'race' ? <a href={`/forum/${forum.slug}/`}>{forum.name}</a> : forum.name}{' '}
+                  <span class="badge">{typeLabel(forum.type)}</span>
+                </p>
+                <p class="small">
+                  /forum/{forum.slug}/ · {plural(forum.thread_count, 'thread')}
+                  {forum.race_date && ` · ${formatDate(forum.race_date)}`}
+                </p>
+              </div>
+              <div class="button-row">
+                <a href={`/admin/forums/${forum.id}/`} class="button button--small button--secondary">
+                  Edit <span class="visually-hidden">{forum.name}</span>
+                </a>
+                <AdminButton action="unarchive-forum" id={forum.id} returnTo="/admin/forums/" context={forum.name}>
+                  Restore
+                </AdminButton>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section aria-labelledby="add-forum" class="narrow">
+    <h2 id="add-forum">Add a forum</h2>
+    <p>For a new race, choose the race type and add the race date. Archive the forum once the race has finished.</p>
+    <ForumForm values={values} errors={errors} submitLabel="Add forum" autoSlug />
+  </section>
+</AdminLayout>

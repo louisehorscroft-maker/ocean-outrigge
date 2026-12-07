@@ -1,0 +1,113 @@
+---
+import { FORUM_TYPES, type ForumErrors, type ForumInput } from '../../lib/moderation';
+
+interface Props {
+  values: ForumInput;
+  errors: ForumErrors;
+  submitLabel: string;
+  /** Fill in the web address from the name as you type (new forums only) */
+  autoSlug?: boolean;
+}
+
+const { values, errors, submitLabel, autoSlug = false } = Astro.props;
+const hasErrors = Object.values(errors).some(Boolean);
+const describedBy = (field: keyof ForumInput, hint = false) =>
+  [hint ? `forum-${field}-hint` : '', errors[field] ? `forum-${field}-error` : ''].filter(Boolean).join(' ') || undefined;
+---
+
+{
+  hasErrors && (
+    <div class="form-error" role="alert">
+      <p>Please fix the problems below.</p>
+    </div>
+  )
+}
+<form method="post" class="form forum-form" novalidate data-auto-slug={autoSlug ? 'true' : undefined}>
+  <div class="field">
+    <label for="forum-name">Name</label>
+    {errors.name && <p class="field-error" id="forum-name-error">{errors.name}</p>}
+    <input
+      type="text"
+      id="forum-name"
+      name="name"
+      required
+      maxlength="80"
+      value={values.name}
+      aria-invalid={errors.name ? 'true' : undefined}
+      aria-describedby={describedBy('name')}
+    />
+  </div>
+  <div class="field">
+    <label for="forum-slug">Web address</label>
+    <p class="hint" id="forum-slug-hint">
+      The end of the forum's address, such as /forum/<strong>hayling-island-ocean-race</strong>/. Filled in from the
+      name if left blank. Changing it later breaks old links.
+    </p>
+    {errors.slug && <p class="field-error" id="forum-slug-error">{errors.slug}</p>}
+    <input
+      type="text"
+      id="forum-slug"
+      name="slug"
+      maxlength="60"
+      pattern="[a-z0-9]+(-[a-z0-9]+)*"
+      value={values.slug}
+      aria-invalid={errors.slug ? 'true' : undefined}
+      aria-describedby={describedBy('slug', true)}
+    />
+  </div>
+  <div class="field">
+    <label for="forum-description">Description</label>
+    {errors.description && <p class="field-error" id="forum-description-error">{errors.description}</p>}
+    <textarea
+      id="forum-description"
+      name="description"
+      maxlength="300"
+      rows="3"
+      aria-invalid={errors.description ? 'true' : undefined}
+      aria-describedby={describedBy('description')}>{values.description}</textarea
+    >
+  </div>
+  <div class="field">
+    <label for="forum-type">Type</label>
+    {errors.type && <p class="field-error" id="forum-type-error">{errors.type}</p>}
+    <select id="forum-type" name="type" aria-describedby={describedBy('type')}>
+      {FORUM_TYPES.map((type) => <option value={type.value} selected={values.type === type.value}>{type.label}</option>)}
+    </select>
+  </div>
+  <div class="field">
+    <label for="forum-race-date">Race date</label>
+    <p class="hint" id="forum-race_date-hint">Needed for race forums only.</p>
+    {errors.race_date && <p class="field-error" id="forum-race_date-error">{errors.race_date}</p>}
+    <input
+      type="date"
+      id="forum-race-date"
+      name="race_date"
+      value={values.race_date ?? ''}
+      aria-invalid={errors.race_date ? 'true' : undefined}
+      aria-describedby={describedBy('race_date', true)}
+    />
+  </div>
+  <button type="submit" class="button">{submitLabel}</button>
+</form>
+
+<script>
+  // Suggest a web address from the name until the slug is edited by hand
+  const form = document.querySelector<HTMLFormElement>('form[data-auto-slug]');
+  const name = form?.querySelector<HTMLInputElement>('#forum-name');
+  const slug = form?.querySelector<HTMLInputElement>('#forum-slug');
+  if (name && slug) {
+    let edited = slug.value !== '';
+    slug.addEventListener('input', () => (edited = slug.value !== ''));
+    name.addEventListener('input', () => {
+      if (edited) return;
+      slug.value = name.value
+        .normalize('NFKD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .replace(/&/g, ' and ')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60);
+    });
+  }
+</script>

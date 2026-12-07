@@ -57,6 +57,8 @@ export interface Post {
   author_name: string | null;
   author_club: string | null;
   author_deleted_at: number | null;
+  author_role: 'member' | 'admin';
+  author_status: 'pending' | 'approved' | 'banned';
 }
 
 export const THREADS_PER_PAGE = 30;
@@ -205,7 +207,8 @@ export async function listPosts(threadId: number, page: number, viewer: Viewer):
   const { results } = await db()
     .prepare(
       `SELECT p.id, p.thread_id, p.user_id, p.body, p.status, p.created_at, p.edited_at,
-         u.display_name AS author_name, u.club AS author_club, u.deleted_at AS author_deleted_at
+         u.display_name AS author_name, u.club AS author_club, u.deleted_at AS author_deleted_at,
+         u.role AS author_role, u.status AS author_status
        FROM posts p
        JOIN users u ON u.id = p.user_id
        WHERE p.thread_id = ? AND ${POST_VISIBLE_TO_VIEWER}

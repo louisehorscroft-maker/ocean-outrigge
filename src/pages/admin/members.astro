@@ -1,0 +1,104 @@
+---
+export const prerender = false;
+
+import AdminLayout from '../../components/admin/AdminLayout.astro';
+import AdminButton from '../../components/admin/AdminButton.astro';
+import Pagination from '../../components/forum/Pagination.astro';
+import { MEMBERS_PER_PAGE, MEMBER_STATUSES, isAdmin, searchMembers } from '../../lib/moderation';
+import { formatDateTime, isoDateTime, parsePage, plural } from '../../lib/format';
+
+if (!isAdmin(Astro.locals.user)) {
+  return new Response(null, { status: 404 });
+}
+
+const query = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
+const statusParam = Astro.url.searchParams.get('status');
+const status = statusParam && (MEMBER_STATUSES as readonly string[]).includes(statusParam) ? statusParam : '';
+const page = parsePage(Astro.url.searchParams.get('page')) ?? 1;
+const { members, total } = await searchMembers(query, status || null, page);
+const totalPages = Math.max(1, Math.ceil(total / MEMBERS_PER_PAGE));
+
+const filterQuery = new URLSearchParams();
+if (query) filterQuery.set('q', query);
+if (status) filterQuery.set('status', status);
+const basePath = `/admin/members/${filterQuery.size ? `?${filterQuery}` : ''}`;
+const returnTo = `/admin/members/${filterQuery.size || page > 1 ? `?${new URLSearchParams({ ...Object.fromEntries(filterQuery), ...(page > 1 ? { page: String(page) } : {}) })}` : ''}`;
+const statusLabels: Record<string, string> = { pending: 'Pending', approved: 'Approved', banned: 'Banned' };
+---
+
+<AdminLayout title="Members" heading="Members" current="members">
+  <form method="get" class="form member-search" role="search">
+    <div class="field">
+      <label for="q">Search by name or email</label>
+      <input type="text" id="q" name="q" value={query} maxlength="100" />
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">Any status</option>
+        {MEMBER_STATUSES.map((value) => <option value={value} selected={status === value}>{statusLabels[value]}</option>)}
+      </select>
+    </div>
+    <button type="submit" class="button">Search</button>
+  </form>
+
+  <p class="small" role="status">{plural(total, 'member')} found.</p>
+
+  {
+    members.length > 0 && (
+      <ul class="member-list">
+        {members.map((member) => (
+          <li class="member-list__item">
+            <div>
+              <p class="member-list__name">
+                <strong>{member.display_name ?? 'No display name yet'}</strong>
+                {member.club && <span class="author__club">{member.club}</span>}
+                <span class:list={['badge', { 'badge--pending': member.status === 'pending', 'badge--hidden': member.status === 'banned' }]}>
+                  {statusLabels[member.status]}
+                </span>
+                {member.role === 'admin' && <span class="badge">Admin</span>}
+              </p>
+              <p class="small">
+                {member.email} · Joined <time datetime={isoDateTime(member.created_at)}>{formatDateTime(member.created_at)}</time>
+                {member.last_seen_at && (
+                  <>
+                    {' '}· Last seen <time datetime={isoDateTime(member.last_seen_at)}>{formatDateTime(member.last_seen_at)}</time>
+                  </>
+                )}{' '}
+                · {plural(member.post_count, 'post')}
+              </p>
+            </div>
+            {member.role !== 'admin' && (
+              <div class="button-row">
+                {member.status === 'pending' && (
+                  <AdminButton action="approve-member" id={member.id} returnTo={returnTo} context={member.display_name ?? member.email ?? ''}>
+                    Approve
+                  </AdminButton>
+                )}
+                {member.status !== 'banned' && (
+                  <AdminButton
+                    action="ban-member"
+                    id={member.id}
+                    returnTo={returnTo}
+                    context={member.display_name ?? member.email ?? ''}
+                    variant="danger"
+                    confirm={`Ban ${member.display_name ?? member.email}? They will be signed out and cannot sign in again.`}
+                  >
+                    Ban
+                  </AdminButton>
+                )}
+                {member.status === 'banned' && (
+                  <AdminButton action="unban-member" id={member.id} returnTo={returnTo} context={member.display_name ?? member.email ?? ''}>
+                    Unban
+                  </AdminButton>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <Pagination page={page} totalPages={totalPages} basePath={basePath} label="Member pages" />
+</AdminLayout>

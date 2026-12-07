@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumbs, { type Crumb } from './Breadcrumbs.astro';
+import { takeFlash } from '../../lib/flash';
 import '../../styles/forum.css';
 
 interface Props {
@@ -10,11 +11,19 @@ interface Props {
 }
 
 const { title, description, breadcrumbs = [] } = Astro.props;
+const flash = Astro.isPrerendered ? null : takeFlash(Astro.cookies);
 ---
 
 <BaseLayout title={title} description={description}>
   <div class="forum">
     {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
+    {
+      flash && (
+        <div class="notice notice--success" role="status">
+          <p>{flash}</p>
+        </div>
+      )
+    }
     <slot />
   </div>
 </BaseLayout>

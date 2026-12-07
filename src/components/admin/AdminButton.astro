@@ -1,0 +1,32 @@
+---
+interface Props {
+  action: string;
+  id: number;
+  returnTo: string;
+  /** Extra words for screen readers, such as the thread title */
+  context?: string;
+  /** Ask "Are you sure?" first */
+  confirm?: string;
+  variant?: 'secondary' | 'danger';
+}
+
+const { action, id, returnTo, context, confirm, variant = 'secondary' } = Astro.props;
+---
+
+<form method="post" action="/admin/action/" class="admin-button" data-confirm={confirm}>
+  <input type="hidden" name="action" value={action} />
+  <input type="hidden" name="id" value={id} />
+  <input type="hidden" name="return" value={returnTo} />
+  <button type="submit" class:list={['button', 'button--small', `button--${variant}`]}>
+    <slot />{context && <span class="visually-hidden"> {context}</span>}
+  </button>
+</form>
+
+<script>
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (form instanceof HTMLFormElement && form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+    }
+  });
+</script>

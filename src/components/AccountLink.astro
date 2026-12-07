@@ -1,4 +1,6 @@
 ---
+import { countPendingPosts } from '../lib/moderation';
+
 // Rendered per request. On prerendered pages this runs as a server island
 // (server:defer), so the static pages still show who is signed in.
 interface Props {
@@ -7,23 +9,41 @@ interface Props {
 
 const { returnTo } = Astro.props;
 const user = Astro.locals.user;
+const pending = user?.role === 'admin' ? await countPendingPosts() : 0;
 ---
 
 {
-  user ? (
-    user.display_name ? (
-      <a href="/account/" class="account-link">
-        <span class="visually-hidden">Your account: </span>
-        {user.display_name}
-      </a>
-    ) : (
-      <a href="/account/setup/" class="account-link">
-        Finish signing up
-      </a>
-    )
-  ) : (
+  !user && (
     <a href={`/login/?next=${encodeURIComponent(returnTo)}`} class="account-link">
       Sign in
+    </a>
+  )
+}
+{
+  user && !user.display_name && (
+    <a href="/account/setup/" class="account-link">
+      Finish signing up
+    </a>
+  )
+}
+{
+  user?.display_name && (
+    <a href="/account/" class="account-link">
+      <span class="visually-hidden">Your account: </span>
+      {user.display_name}
+    </a>
+  )
+}
+{
+  user?.role === 'admin' && (
+    <a href="/admin/" class="account-link account-link--admin">
+      Admin
+      {pending > 0 && (
+        <span class="count-badge">
+          {pending}
+          <span class="visually-hidden"> waiting for approval</span>
+        </span>
+      )}
     </a>
   )
 }

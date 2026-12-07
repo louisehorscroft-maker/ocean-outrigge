@@ -28,6 +28,7 @@ The main files and folders are listed below.
 - `src/middleware.ts`: Loads the signed-in member into `Astro.locals.user` and blocks cross-site form posts
 - `src/pages/login.astro`, `src/pages/auth/`, `src/pages/account/`: Magic-link sign-in and account management
 - `src/pages/forum/[slug]/new.astro`, `src/pages/forum/edit/`: Posting and editing. Replies post to the thread page itself.
+- `src/pages/admin/`, `src/components/admin/`: Moderation, admin only (the middleware returns 404 to everyone else). All moderation buttons post to `src/pages/admin/action.ts`.
 - `src/lib/`: Database queries (plain SQL with D1 prepare/bind, always bound parameters) and formatting helpers
 - `migrations/`: D1 migrations. `seed.sql` holds local test data and is not a migration.
 - `src/styles/global.css`: Global styles, light mode only

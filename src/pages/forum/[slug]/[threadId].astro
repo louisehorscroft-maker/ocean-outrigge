@@ -5,6 +5,7 @@ import ForumLayout from '../../../components/forum/ForumLayout.astro';
 import AuthorName from '../../../components/forum/AuthorName.astro';
 import Pagination from '../../../components/forum/Pagination.astro';
 import PostForm, { type PostFormErrors } from '../../../components/forum/PostForm.astro';
+import AdminButton from '../../../components/admin/AdminButton.astro';
 import { loginPath } from '../../../lib/auth';
 import {
   POSTS_PER_PAGE,
@@ -81,6 +82,7 @@ const description = firstVisible
   : `A thread in ${forum.name}.`;
 const justPostedPending = Astro.url.searchParams.get('posted') === 'pending';
 const onLastPage = page === totalPages;
+const currentPath = `${threadPath}${page > 1 ? `?page=${page}` : ''}`;
 ---
 
 <ForumLayout
@@ -100,6 +102,34 @@ const onLastPage = page === totalPages;
     {thread.status === 'hidden' && <span class="badge badge--hidden">Hidden</span>}
   </h1>
 
+  {
+    viewer.isAdmin && (
+      <div class="admin-tools" role="group" aria-label="Moderate this thread">
+        <span class="admin-tools__label">Admin:</span>
+        <AdminButton action={thread.locked ? 'unlock-thread' : 'lock-thread'} id={thread.id} returnTo={currentPath}>
+          {thread.locked ? 'Unlock thread' : 'Lock thread'}
+        </AdminButton>
+        <AdminButton action={thread.pinned ? 'unpin-thread' : 'pin-thread'} id={thread.id} returnTo={currentPath}>
+          {thread.pinned ? 'Unpin thread' : 'Pin thread'}
+        </AdminButton>
+        {thread.status === 'hidden' ? (
+          <AdminButton action="unhide-thread" id={thread.id} returnTo={currentPath}>
+            Unhide thread
+          </AdminButton>
+        ) : (
+          <AdminButton
+            action="hide-thread"
+            id={thread.id}
+            returnTo={currentPath}
+            variant="danger"
+            confirm="Hide this whole thread from everyone except admins?"
+          >
+            Hide thread
+          </AdminButton>
+        )}
+      </div>
+    )
+  }
   {
     justPostedPending && (
       <div class="notice notice--success" role="status">
@@ -162,6 +192,36 @@ const onLastPage = page === totalPages;
                   Edit <span class="visually-hidden">your post</span>
                 </a>
               </p>
+            )}
+            {viewer.isAdmin && (
+              <div class="admin-tools admin-tools--post" role="group" aria-label="Moderate this post">
+                {post.status === 'pending' && post.author_status === 'pending' && (
+                  <AdminButton action="approve-member" id={post.user_id} returnTo={`${currentPath}#post-${post.id}`}>
+                    Approve member
+                  </AdminButton>
+                )}
+                {post.status === 'hidden' ? (
+                  <AdminButton action="unhide-post" id={post.id} returnTo={`${currentPath}#post-${post.id}`}>
+                    Unhide post
+                  </AdminButton>
+                ) : (
+                  <AdminButton action="hide-post" id={post.id} returnTo={`${currentPath}#post-${post.id}`}>
+                    Hide post
+                  </AdminButton>
+                )}
+                {post.author_role !== 'admin' && post.author_status !== 'banned' && !post.author_deleted_at && (
+                  <AdminButton
+                    action="ban-member"
+                    id={post.user_id}
+                    returnTo={`${currentPath}#post-${post.id}`}
+                    variant="danger"
+                    confirm={`Ban ${post.author_name}? They will be signed out and cannot sign in again.`}
+                  >
+                    Ban author
+                  </AdminButton>
+                )}
+                {post.author_status === 'banned' && <span class="small">Author is banned</span>}
+              </div>
             )}
           </article>
         </li>

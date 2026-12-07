@@ -1,0 +1,85 @@
+---
+export const prerender = false;
+
+import AdminLayout from '../../components/admin/AdminLayout.astro';
+import AdminButton from '../../components/admin/AdminButton.astro';
+import { isAdmin, listApprovalQueue } from '../../lib/moderation';
+import { formatDateTime, isoDateTime, plural } from '../../lib/format';
+
+if (!isAdmin(Astro.locals.user)) {
+  return new Response(null, { status: 404 });
+}
+
+const { members, withoutPosts } = await listApprovalQueue();
+const excerpt = (body: string) => {
+  const flat = body.replace(/\s+/g, ' ').trim();
+  return flat.length > 300 ? `${flat.slice(0, 300)}…` : flat;
+};
+---
+
+<AdminLayout title="Approval Queue" heading="Approval queue" current="queue">
+  <p>
+    New members' posts wait here until you approve the member. Approving publishes everything they have posted so far,
+    and their future posts go straight up. Rejecting hides their posts and bans them.
+  </p>
+
+  {
+    members.length === 0 ? (
+      <p class="empty">Nothing is waiting for approval.</p>
+    ) : (
+      members.map((member) => (
+        <section class="queue-member" aria-labelledby={`member-${member.id}`}>
+          <div class="queue-member__header">
+            <div>
+              <h2 id={`member-${member.id}`}>
+                {member.display_name}
+                {member.club && <span class="author__club">{member.club}</span>}
+              </h2>
+              <p class="small">
+                {member.email} · Joined <time datetime={isoDateTime(member.created_at)}>{formatDateTime(member.created_at)}</time> ·{' '}
+                {plural(member.posts.length, 'post')} waiting
+              </p>
+            </div>
+            <div class="button-row">
+              <AdminButton action="approve-member" id={member.id} returnTo="/admin/" context={member.display_name}>
+                Approve
+              </AdminButton>
+              <AdminButton
+                action="reject-member"
+                id={member.id}
+                returnTo="/admin/"
+                context={member.display_name}
+                variant="danger"
+                confirm={`Reject ${member.display_name}? Their posts will be hidden and they will be banned.`}
+              >
+                Reject and ban
+              </AdminButton>
+            </div>
+          </div>
+          <ul class="queue-posts">
+            {member.posts.map((post) => (
+              <li>
+                <p class="queue-posts__where">
+                  {post.is_first_post ? 'New thread' : 'Reply'} in{' '}
+                  <a href={`/forum/${post.forum_slug}/${post.thread_id}/#post-${post.id}`}>{post.thread_title}</a>
+                  {' '}({post.forum_name}),{' '}
+                  <time datetime={isoDateTime(post.created_at)}>{formatDateTime(post.created_at)}</time>
+                </p>
+                <p class="queue-posts__excerpt">{excerpt(post.body)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    )
+  }
+
+  {
+    withoutPosts > 0 && (
+      <p class="more-link">
+        {plural(withoutPosts, 'new member has', 'new members have')} signed up but not posted yet.{' '}
+        <a href="/admin/members/?status=pending">See pending members</a>
+      </p>
+    )
+  }
+</AdminLayout>

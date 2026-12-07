@@ -443,3 +443,153 @@ fieldset.field {
 .reply h2 {
   margin-top: 0;
 }
+
+/* Admin */
+.admin-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0 0 calc(var(--space) * 1.5);
+  padding: 0 0 0.5rem;
+  list-style: none;
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.admin-tabs a {
+  text-decoration: none;
+}
+
+.admin-tabs a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.admin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: var(--space);
+  padding: 0.6rem 0.75rem;
+  background: var(--colour-surface);
+  border: 1px dashed var(--colour-border);
+  border-radius: 0.375rem;
+}
+
+.admin-tools--post {
+  margin: 0.75rem 0 0;
+}
+
+.admin-tools__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--colour-muted);
+}
+
+.admin-button {
+  margin: 0;
+}
+
+.empty {
+  padding: var(--space);
+  color: var(--colour-muted);
+  background: var(--colour-surface);
+  border-radius: 0.375rem;
+}
+
+.queue-member {
+  margin-block: calc(var(--space) * 1.5);
+  padding: var(--space);
+  border: 1px solid var(--colour-border);
+  border-radius: 0.5rem;
+}
+
+.queue-member__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space);
+}
+
+.queue-member h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.queue-member .small {
+  margin: 0;
+}
+
+.queue-posts {
+  margin: var(--space) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queue-posts li {
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--colour-border);
+}
+
+.queue-posts__where {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--colour-muted);
+}
+
+.queue-posts__excerpt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.member-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space);
+}
+
+.member-search .field {
+  flex: 1 1 14rem;
+}
+
+.member-search .button {
+  margin-bottom: calc(var(--space) * 1.25);
+}
+
+.member-list,
+.admin-forum-list {
+  margin: var(--space) 0 calc(var(--space) * 2);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--colour-border);
+}
+
+.member-list__item,
+.admin-forum-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem var(--space);
+  padding-block: var(--space);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.member-list__name,
+.admin-forum-list__name {
+  margin: 0 0 0.25rem;
+}
+
+.member-list .small,
+.admin-forum-list .small {
+  margin: 0;
+}
+
+.field input[type='date'] {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid #8a9ba5;
+  border-radius: 0.375rem;
+}

@@ -1,0 +1,55 @@
+---
+export const prerender = false;
+
+import AdminLayout from '../../../components/admin/AdminLayout.astro';
+import ForumForm from '../../../components/admin/ForumForm.astro';
+import { setFlash } from '../../../lib/flash';
+import { readForumForm } from '../../../lib/forum-form';
+import { type ForumErrors, type ForumInput, getForumById, isAdmin, updateForum, validateForum } from '../../../lib/moderation';
+
+if (!isAdmin(Astro.locals.user)) {
+  return new Response(null, { status: 404 });
+}
+
+const idParam = Astro.params.id ?? '';
+const forum = /^\d+$/.test(idParam) ? await getForumById(Number(idParam)) : null;
+if (!forum) {
+  return new Response(null, { status: 404 });
+}
+
+let values: ForumInput = {
+  name: forum.name,
+  slug: forum.slug,
+  description: forum.description,
+  type: forum.type,
+  race_date: forum.race_date,
+};
+let errors: ForumErrors = {};
+
+if (Astro.request.method === 'POST') {
+  values = readForumForm(await Astro.request.formData());
+  errors = await validateForum(values, forum.id);
+  if (Object.keys(errors).every((key) => !errors[key as keyof ForumErrors])) {
+    await updateForum(forum.id, values);
+    setFlash(Astro.cookies, `${values.name} has been saved.`);
+    return Astro.redirect('/admin/forums/', 303);
+  }
+}
+---
+
+<AdminLayout
+  title="Edit Forum"
+  heading={`Edit ${forum.name}`}
+  current="forums"
+  breadcrumbs={[
+    { label: 'Forum', href: '/forum/' },
+    { label: 'Admin', href: '/admin/' },
+    { label: 'Forums', href: '/admin/forums/' },
+    { label: forum.name },
+  ]}
+>
+  <div class="narrow">
+    <ForumForm values={values} errors={errors} submitLabel="Save forum" />
+    <p><a href="/admin/forums/">Cancel</a></p>
+  </div>
+</AdminLayout>
