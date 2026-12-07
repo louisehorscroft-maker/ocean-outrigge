@@ -200,7 +200,7 @@ In the Cloudflare dashboard, open **Turnstile**, add a widget in "Managed" mode 
 
 In the Cloudflare dashboard, go to **Workers & Pages**, then **Create**, then **Import a repository**, and connect this GitHub repository.
 
-- **Project name:** `ocean-outrigger`, matching `name` in `wrangler.jsonc`
+- **Project name:** `ocean-outrigge`, matching `name` in `wrangler.jsonc`. This Worker is already connected. The D1 database keeps its own name, `ocean-outrigger`.
 - **Production branch:** `main`
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
